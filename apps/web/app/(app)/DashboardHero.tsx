@@ -57,6 +57,20 @@ export async function DashboardHero({
                   {tWeather(
                     `code.${weatherCodeKey(weather.weatherCode)}`,
                   )}
+                  {weather.staleAsOf != null && (
+                    <span className="ml-2 text-xs">
+                      {locale === "en" ? "as of" : "Stand"}{" "}
+                      {new Intl.DateTimeFormat(
+                        locale === "en" ? "en-GB" : "de-DE",
+                        {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: APP_TIMEZONE,
+                        },
+                      ).format(new Date(weather.staleAsOf))}
+                      {locale === "en" ? "" : " Uhr"}
+                    </span>
+                  )}
                 </span>
               </>
             ) : (

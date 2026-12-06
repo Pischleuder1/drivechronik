@@ -2,8 +2,15 @@ import "server-only";
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_STALE_AGE_MS = 3 * 60 * 60 * 1000;
+
+// Nach HTTP 429 keine weiteren Wetteranfragen während der Sperre.
+// Der Zustand gilt zunächst pro laufendem Web-Prozess.
+const RATE_LIMIT_BACKOFF_MS = 24 * 60 * 60 * 1000;
+let rateLimitUntil = 0;
 
 export interface WeatherResult {
+  staleAsOf?: number;
   temperature: number;
   apparentTemperature: number;
   weatherCode: number;
@@ -25,6 +32,22 @@ const cache = new Map<string, CacheEntry>();
 
 function cacheKey(lat: number, lon: number): string {
   return `${lat.toFixed(2)},${lon.toFixed(2)}`;
+}
+
+function staleWeather(
+  cached: CacheEntry | undefined,
+): WeatherResult | null {
+  if (
+    !cached ||
+    Date.now() - cached.fetchedAt >= MAX_STALE_AGE_MS
+  ) {
+    return null;
+  }
+
+  return {
+    ...cached.result,
+    staleAsOf: cached.fetchedAt,
+  };
 }
 
 interface OpenMeteoResponse {
@@ -69,6 +92,11 @@ export async function getCurrentWeather(
     return cached.result;
   }
 
+  // Nach Überschreiten des Tageslimits keine weiteren API-Aufrufe.
+  if (Date.now() < rateLimitUntil) {
+    return staleWeather(cached);
+  }
+
   try {
     const url = new URL(OPEN_METEO_URL);
     url.searchParams.set("latitude", String(lat));
@@ -85,7 +113,19 @@ export async function getCurrentWeather(
     url.searchParams.set("forecast_days", "1");
 
     const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
+
+    if (res.status === 429) {
+      rateLimitUntil = Date.now() + RATE_LIMIT_BACKOFF_MS;
+      console.warn(
+        "[weather] Open-Meteo HTTP 429: Wetterabfragen für 24 Stunden pausiert",
+      );
+      return staleWeather(cached);
+    }
+
+    if (!res.ok) {
+      console.warn("[weather] Open-Meteo HTTP", res.status);
+      return staleWeather(cached);
+    }
 
     const body = (await res.json()) as OpenMeteoResponse;
     const c = body.current;
@@ -98,7 +138,7 @@ export async function getCurrentWeather(
       daily?.temperature_2m_max?.[0] == null ||
       daily?.temperature_2m_min?.[0] == null
     ) {
-      return null;
+      return staleWeather(cached);
     }
 
     const result: WeatherResult = {
@@ -112,6 +152,6 @@ export async function getCurrentWeather(
     cache.set(key, { fetchedAt: Date.now(), result });
     return result;
   } catch {
-    return null;
+    return staleWeather(cached);
   }
 }

@@ -14,7 +14,12 @@ const PAUSE_MS = 300;
 // Fahrten zuerst, damit frische Fahrten sofort ihre Höhenprofile bekommen und
 // nicht hinter dem ~150k-Punkte-Rückstau der historischen Tessie-Fahrten
 // warten müssen; die Historie füllt sich danach sukzessive rückwärts auf.
-const DEFAULT_MAX_POINTS_PER_CYCLE = 500;
+const DEFAULT_MAX_POINTS_PER_CYCLE = 100;
+
+// Höhendaten höchstens alle 30 Minuten nachladen.
+// Der normale Sync-Zyklus bleibt unverändert.
+const MIN_SYNC_INTERVAL_MS = 30 * 60 * 1000;
+let nextSyncAt = 0;
 
 export interface ElevationSyncResult {
   pointsFilled: number;
@@ -47,11 +52,22 @@ export async function syncElevations(
   db: Db,
   maxPointsPerCycle = DEFAULT_MAX_POINTS_PER_CYCLE,
 ): Promise<ElevationSyncResult> {
-  if (Date.now() < backoffUntil) {
+  const now = Date.now();
+
+  if (now < backoffUntil || now < nextSyncAt) {
     return { pointsFilled: 0 };
   }
+
+  // Vor dem ersten Request setzen, damit auch Fehler nicht
+  // zu sofortigen erneuten regulären Abfragen führen.
+  nextSyncAt = now + MIN_SYNC_INTERVAL_MS;
+
   try {
-    const pending = await loadPendingPoints(db, maxPointsPerCycle);
+    const effectiveLimit = Math.min(
+      COORDS_PER_REQUEST,
+      Math.max(1, Math.floor(maxPointsPerCycle)),
+    );
+    const pending = await loadPendingPoints(db, effectiveLimit);
 
     let pointsFilled = 0;
     for (let i = 0; i < pending.length; i += COORDS_PER_REQUEST) {

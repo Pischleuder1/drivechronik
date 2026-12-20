@@ -34,7 +34,13 @@
     "routingCustomHint": "your own OSRM server (OSRM_URL).",
     "addWaypoint": "Add waypoint",
     "targetSoc": "Target arrival SoC (%)",
-    "targetSocHint": "Desired battery reserve on arrival at the destination."
+    "targetSocHint": "Desired battery reserve on arrival at the destination.",
+    "chargingStrategy": "Charging strategy",
+    "strategyFastest": "Fastest journey",
+    "strategyFewest": "Fewest charging stops",
+    "strategyCustom": "Custom charging limit",
+    "maxCharge": "Maximum charge level",
+    "chargingStrategyHint": "Charging time is estimated from your personal charging curve and available charging power."
   },
   "errors": {
     "missingStart": "Please select a starting point.",
@@ -76,7 +82,7 @@
     "plannedChargingStops": "{count, plural, one {# planned charging stop} other {# planned charging stops}}",
     "noChargingStops": "no charging stops required",
     "totalTravelTime": "Total travel time",
-    "travelWithCharging": "Driving, ferry and charging",
+    "travelWithCharging": "Driving, ferry, charging and 5 min per stop",
     "noExtraBreaks": "without additional breaks",
     "arrivalWithoutCharging": "Arrival without charging",
     "plannedArrival": "Planned arrival SoC",
@@ -161,7 +167,11 @@
     "ascent": "Ascent",
     "descentRegen": "Downhill regeneration",
     "total": "Total",
-    "footer": "Experimental forecast based on assumptions (driving style, wind, load, tires, and climate control are not accounted for). Plan a reserve."
+    "footer": "Experimental forecast based on assumptions (driving style, wind, load, tires, and climate control are not accounted for). Plan a reserve.",
+    "chargingProfile": "Personal charging curve",
+    "chargingProfileDesc": "{sessions} sessions considered; {measured} of 20 SoC bands based on measurements. Remaining bands estimated.",
+    "chargingStrategy": "Charging strategy",
+    "chargingProfileUnavailable": "Charging history unavailable – fallback curve used."
   },
   "destinationSearch": {
     "placeholder": "Search destination address…",

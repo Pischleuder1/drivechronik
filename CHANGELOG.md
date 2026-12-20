@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-20
+
+### Added
+
+- Three charging strategies: fastest journey, fewest charging
+  stops, and custom departure SoC limit from 50 to 100 percent.
+- Vehicle-specific charging profiles derived from historical
+  DC charging sessions.
+- Charging curve estimation with fallback values for missing
+  measurement data.
+- Route-wide charging stop optimization considering charging
+  duration, station power, detours and stop overhead.
+- Charging profile information in the route planner.
+
+### Changed
+
+- Replaced fixed 80 and 90 percent charging targets with
+  strategy-based charging targets up to 100 percent.
+- Included five minutes of overhead per charging stop in
+  estimated total journey time.
+- Updated PDF journey time calculations.
+- Recalculate charging targets using actual routed leg distances.
+- Updated German and English planner translations.
+
+### Tests
+
+- Added 37 charging curve, profile, optimizer and route
+  integration regression tests.
+- Verified different charging strategies in the local web planner.
+
+
 ## [0.9.4] - 2026-11-17
 
 ### Fixed

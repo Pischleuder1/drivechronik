@@ -3,6 +3,17 @@ import type {
   PlannedChargingStop,
 } from "./types";
 
+import {
+  optimizeChargingStops,
+  type ChargingCandidate,
+  type ChargingStrategy,
+} from "./chargingOptimizer";
+
+import {
+  estimateChargingDuration,
+  type ChargingCurveBand,
+} from "./chargingCurve";
+
 export interface ChargingPlanInput {
   startSoc: number;
   capacityKwh: number;
@@ -593,6 +604,177 @@ export function selectChargingStop(
     chargingNeeded: true,
     planningComplete: false,
     plannedArrivalSoc: null,
+    targetArrivalSoc: input.targetArrivalSoc,
+  };
+}
+
+
+export interface OptimizedChargingPlanInput
+  extends ChargingPlanInput {
+
+  strategy: ChargingStrategy;
+  maxDepartureSoc: number;
+  curve: ChargingCurveBand[];
+
+  // Exakte Position eines vorab per OSRM
+  // geprueften ersten Ladestopps.
+  verifiedFirstStop?: {
+    siteKey: string;
+    routeDistanceKm: number;
+  };
+}
+
+export function buildOptimizedChargingStop(
+  site: ChargingSite,
+  routeDistanceKm: number,
+  arrivalSoc: number,
+  departureSoc: number,
+  capacityKwh: number,
+  curve: ChargingCurveBand[],
+): PlannedChargingStop {
+
+  const stop = buildChargingStop(
+    site,
+    routeDistanceKm,
+    arrivalSoc,
+    departureSoc,
+    capacityKwh,
+  );
+
+  const duration = estimateChargingDuration(
+    arrivalSoc,
+    departureSoc,
+    capacityKwh,
+    site.powerKw,
+    curve,
+  );
+
+  return {
+    ...stop,
+    chargingMinutes: Math.ceil(duration.minutes),
+  };
+}
+
+export function selectOptimizedChargingStop(
+  sites: ChargingSite[],
+  geometry: [number, number][],
+  input: OptimizedChargingPlanInput,
+): ChargingStopSelection {
+
+  const segments = input.nonDrivingSegmentsKm ?? [];
+
+  const initialKm =
+    input.initialRouteDistanceKm ?? 0;
+
+  const totalDrivingKm = drivingDistanceBetween(
+    0,
+    input.routeDistanceKm,
+    segments,
+  );
+
+  const initialDrivingKm = drivingDistanceBetween(
+    0,
+    initialKm,
+    segments,
+  );
+
+  const remainingDrivingKm =
+    totalDrivingKm - initialDrivingKm;
+
+  const incomplete: ChargingStopSelection = {
+    stop: null,
+    stops: [],
+    chargingNeeded: true,
+    planningComplete: false,
+    plannedArrivalSoc: null,
+    targetArrivalSoc: input.targetArrivalSoc,
+  };
+
+  if (
+    !Number.isFinite(initialKm) ||
+    !Number.isFinite(input.routeDistanceKm) ||
+    initialKm < 0 ||
+    initialKm > input.routeDistanceKm ||
+    totalDrivingKm <= 0 ||
+    remainingDrivingKm <= 0
+  ) {
+    return incomplete;
+  }
+
+  const remainingEnergyKwh =
+    input.energyKwh *
+    remainingDrivingKm /
+    totalDrivingKm;
+
+  const candidates: ChargingCandidate[] = sites
+    .flatMap(site => {
+      const key = `${site.network}:${site.id}`;
+
+      if (
+        input.verifiedFirstStop &&
+        key === input.verifiedFirstStop.siteKey
+      ) {
+        return [{
+          site,
+          routeDistanceKm:
+            input.verifiedFirstStop.routeDistanceKm,
+          offRouteDistanceKm: 0,
+        }];
+      }
+
+      return locateSiteAlongRoute(
+        site,
+        geometry,
+        input.routeDistanceKm,
+      );
+    })
+    .filter(candidate =>
+      candidate.routeDistanceKm > initialKm &&
+      candidate.routeDistanceKm < input.routeDistanceKm &&
+      !segments.some(segment =>
+        candidate.routeDistanceKm > segment.startKm &&
+        candidate.routeDistanceKm < segment.endKm
+      )
+    )
+    .map(candidate => ({
+      ...candidate,
+      drivingDistanceKm: drivingDistanceBetween(
+        initialKm,
+        candidate.routeDistanceKm,
+        segments,
+      ),
+    }));
+
+  const optimized = optimizeChargingStops(
+    candidates,
+    {
+      startSoc: input.startSoc,
+      capacityKwh: input.capacityKwh,
+      energyKwh: remainingEnergyKwh,
+      drivingDistanceKm: remainingDrivingKm,
+      targetArrivalSoc: input.targetArrivalSoc,
+      minimumStopArrivalSoc:
+        input.minimumStopArrivalSoc,
+      allowedFirstStopIds: input.allowedFirstStopIds,
+      strategy: input.strategy,
+      maxDepartureSoc: input.maxDepartureSoc,
+      curve: input.curve,
+    },
+  );
+
+  if (
+    !optimized.complete ||
+    optimized.stops.length > 30
+  ) {
+    return incomplete;
+  }
+
+  return {
+    stop: optimized.stops[0] ?? null,
+    stops: optimized.stops,
+    chargingNeeded: optimized.stops.length > 0,
+    planningComplete: true,
+    plannedArrivalSoc: optimized.plannedArrivalSoc,
     targetArrivalSoc: input.targetArrivalSoc,
   };
 }

@@ -13,12 +13,17 @@ import {
 import { validateSession } from "../auth/session";
 import { getOsrmUrl } from "../config";
 import { findChargingSitesAlongRoute } from "../charging/providers";
-import { buildChargingStop, selectChargingStop } from "../charging/planner";
-import { calculateFirstStopEnergy } from "../charging/firstStopEnergy";
-import { combineChargingStops } from "../charging/combineStops";
+import {
+  selectOptimizedChargingStop,
+  buildOptimizedChargingStop,
+} from "../charging/planner";
+
+import {
+  loadVehicleChargingCurve,
+} from "../charging/vehicleChargingCurve";
 import { validateChargingLegs } from "../charging/validateLegs";
 import { getDrivingChargingLegs } from "../charging/drivingLegs";
-import { recalculateStops } from "../charging/recalculateStops";
+import { recalculateOptimizedStops } from "../charging/recalculateStops";
 import { normalizeFerryWaypoints } from "../charging/ferryWaypoints";
 import { mergeRouteWaypoints } from "../charging/routeWaypoints";
 import {
@@ -73,6 +78,16 @@ const planRouteInputSchema = z.object({
   tempC: z.number().min(-40).max(55),
   capacityKwh: z.number().min(5).max(250),
   routeOptionId: z.string().min(1).optional(),
+  chargingStrategy: z.enum([
+    "fastest",
+    "fewest-stops",
+    "custom",
+  ]).optional(),
+  maxDepartureSoc: z.number()
+    .int()
+    .min(50)
+    .max(100)
+    .optional(),
 });
 
 export type PlanRouteInput = z.infer<typeof planRouteInputSchema>;
@@ -101,6 +116,15 @@ export interface PlanResult {
   startSoc: number;
   targetArrivalSoc: number;
   capacityKwh: number;
+
+  chargingStrategy: "fastest" | "fewest-stops" | "custom";
+  maxDepartureSoc: number;
+  chargingProfileSource: "measured" | "mixed" | "fallback";
+  chargingProfileDataStatus: "ok" | "unavailable";
+  chargingProfileSessionCount: number;
+  chargingProfileMeasuredBands: number;
+  chargingStopOverheadMinutes: number;
+
   /** Ankunfts-SoC in % (kann < 0 sein → Reichweite reicht nicht). */
   arrivalSoc: number;
   plannedArrivalSoc: number | null;
@@ -249,7 +273,16 @@ export async function planRoute(
     tempC,
     capacityKwh,
     routeOptionId,
+    chargingStrategy = "fastest",
+    maxDepartureSoc: requestedMaxDepartureSoc,
   } = parsed.data;
+
+  const maxDepartureSoc =
+    chargingStrategy === "custom"
+      ? requestedMaxDepartureSoc ?? 80
+      : 100;
+
+  const stopOverheadMinutes = 5;
 
   // 1) Routing (OSRM) — server-seitig, mit Timeout und freundlicher Fehlermeldung.
   const configuredOsrmUrl = getOsrmUrl();
@@ -495,12 +528,17 @@ export async function planRoute(
   // wieder neue Ladeorte in die Suche hineinziehen.
   const chargingSearchGeometry = geometry;
 
+  const chargingProfile = await loadVehicleChargingCurve(
+    vehicleId,
+    capacityKwh,
+  );
+
   let chargingSites = await findChargingSitesAlongRoute(
     chargingSearchGeometry,
     {
       corridorKm: 15,
       minPowerKw: 150,
-      preference: "tesla-preferred",
+      preference: "all-fast-chargers",
     },
   );
 
@@ -610,7 +648,7 @@ export async function planRoute(
       ? initialChargingRouteResult.routes[0]
       : undefined;
 
-  let firstStopRouteDistanceKm =
+  const firstStopRouteDistanceKm =
     initialChargingRoute &&
     firstChargingWaypointIndex >= 0 &&
     initialChargingRoute.legDistancesM &&
@@ -621,136 +659,98 @@ export async function planRoute(
           .reduce((sum, distance) => sum + distance, 0) / 1000
       : null;
 
-  const firstStopEnergyKwh =
-    firstStopRouteDistanceKm !== null
-      ? firstStopRouteDistanceKm *
-        Math.max(finalPrediction.whPerKm, base.baseWhPerKm) / 1000
-      : null;
-
-  const firstStopCalculatedArrivalSoc =
-    firstStopEnergyKwh !== null
-      ? startSoc - firstStopEnergyKwh / capacityKwh * 100
-      : null;
-
-  const initialRouteEnergyKwh = initialChargingRoute
-    ? initialChargingRoute.drivingDistanceM / 1000 *
-      Math.max(finalPrediction.whPerKm, base.baseWhPerKm) / 1000
-    : null;
-
-  const initialRemainingEnergyKwh =
-    initialRouteEnergyKwh !== null && firstStopEnergyKwh !== null
-      ? Math.max(0, initialRouteEnergyKwh - firstStopEnergyKwh)
-      : null;
-
-  const initialRequiredDepartureSoc =
-    initialRemainingEnergyKwh !== null
-      ? initialRemainingEnergyKwh / capacityKwh * 100 + targetArrivalSoc
-      : null;
-
-  const fixedFirstChargingStop =
-    firstReachableChargingSite &&
-    firstStopRouteDistanceKm !== null &&
-    firstStopCalculatedArrivalSoc !== null &&
-    initialRequiredDepartureSoc !== null &&
-    firstStopCalculatedArrivalSoc > 0
-      ? buildChargingStop(
-          firstReachableChargingSite,
-          firstStopRouteDistanceKm,
-          firstStopCalculatedArrivalSoc,
-          initialRequiredDepartureSoc <= 90
-            ? initialRequiredDepartureSoc
-            : Math.max(firstStopCalculatedArrivalSoc, 80),
-          capacityKwh,
-        )
-      : null;
-
-
-  const teslaChargingSites = chargingSites.filter(
-    (site) => site.network === "tesla",
-  );
-
-  let finalChargingSelection = selectChargingStop(
-    teslaChargingSites,
-    routedGeometry,
-    {
-      startSoc,
-      capacityKwh,
-      routeDistanceKm: finalDistanceKm,
-      energyKwh: finalPrediction.energyKwh,
-      nonDrivingSegmentsKm: finalRoute.nonDrivingSegmentsM.map(
-        (segment) => ({
-          startKm: segment.startM / 1000,
-          endKm: segment.endM / 1000,
-        }),
-      ),
-      targetArrivalSoc,
-      minimumStopArrivalSoc: 10,
-      allowedFirstStopIds,
+  function chooseOptimizedPlan(
+    routeForPlan: OsrmRoute,
+    routeGeometry: [number, number][],
+    energyKwh: number,
+    verifiedFirstStop?: {
+      siteKey: string;
+      routeDistanceKm: number;
     },
-  );
-
-  // Reicht die Tesla-only-Planung nicht aus, dürfen öffentliche
-  // HPC-Schnelllader ab 150 kW die Lücken schließen.
-  if (!finalChargingSelection.planningComplete) {
-    const mixedChargingSelection = selectChargingStop(
+  ) {
+    return selectOptimizedChargingStop(
       chargingSites,
-      routedGeometry,
+      routeGeometry,
       {
         startSoc,
         capacityKwh,
-        routeDistanceKm: finalDistanceKm,
-        energyKwh: finalPrediction.energyKwh,
-        nonDrivingSegmentsKm: finalRoute.nonDrivingSegmentsM.map(
-          (segment) => ({
-            startKm: segment.startM / 1000,
-            endKm: segment.endM / 1000,
-          }),
-        ),
+        routeDistanceKm:
+          routeForPlan.distanceM / 1000,
+        energyKwh,
+        nonDrivingSegmentsKm:
+          routeForPlan.nonDrivingSegmentsM.map(
+            segment => ({
+              startKm: segment.startM / 1000,
+              endKm: segment.endM / 1000,
+            }),
+          ),
         targetArrivalSoc,
         minimumStopArrivalSoc: 10,
-      allowedFirstStopIds,
+        allowedFirstStopIds,
+        verifiedFirstStop,
+        strategy: chargingStrategy,
+        maxDepartureSoc,
+        curve: chargingProfile.curve,
       },
     );
-
-    if (
-      mixedChargingSelection.planningComplete ||
-      mixedChargingSelection.stops.length >
-        finalChargingSelection.stops.length
-    ) {
-      finalChargingSelection = mixedChargingSelection;
-    }
   }
 
+  let planningGeometry = routedGeometry;
+
+  let finalChargingSelection = chooseOptimizedPlan(
+    finalRoute,
+    planningGeometry,
+    finalPrediction.energyKwh,
+  );
+
+  // Bei sehr niedrigem Start-SoC ist der vorab
+  // geroutete erste Ladestopp genauer als die
+  // reine Projektion auf die urspruengliche Route.
+
   if (
-    fixedFirstChargingStop &&
+    firstReachableChargingSite &&
     initialChargingRoute &&
     firstStopRouteDistanceKm !== null &&
-    firstChargingWaypointIndex === 0 &&
-    initialChargingWaypoints !== null &&
     !selectedSpecialFerry &&
-    !initialChargingRoute.hasFerry
+    startSoc -
+      finalPrediction.energyKwh / capacityKwh * 100
+      < targetArrivalSoc
   ) {
-    const next = selectChargingStop(
-      chargingSites,
-      downsample(
-        initialChargingRoute.coordinates,
-        Math.min(MAP_MAX_POINTS, initialChargingRoute.coordinates.length),
-      ).map(([lon, lat]) => [lat, lon] as [number, number]),
+    const initialGeometry = downsample(
+      initialChargingRoute.coordinates,
+      Math.min(
+        MAP_MAX_POINTS,
+        initialChargingRoute.coordinates.length,
+      ),
+    ).map(([lon, lat]) => [lat, lon] as [number, number]);
+
+    const initialEnergyKwh =
+      initialChargingRoute.drivingDistanceM / 1000 *
+      Math.max(
+        finalPrediction.whPerKm,
+        base.baseWhPerKm,
+      ) / 1000;
+
+    const initialSelection = chooseOptimizedPlan(
+      initialChargingRoute,
+      initialGeometry,
+      initialEnergyKwh,
       {
-        startSoc: fixedFirstChargingStop.departureSoc,
-        capacityKwh,
-        routeDistanceKm: initialChargingRoute.distanceM / 1000,
-        energyKwh: initialRouteEnergyKwh ?? finalPrediction.energyKwh,
-        targetArrivalSoc,
-        minimumStopArrivalSoc: 10,
-        initialRouteDistanceKm: firstStopRouteDistanceKm,
+        siteKey:
+          `${firstReachableChargingSite.network}:${firstReachableChargingSite.id}`,
+        routeDistanceKm: firstStopRouteDistanceKm,
       },
     );
-    finalChargingSelection = combineChargingStops(fixedFirstChargingStop, next);
+
+    if (initialSelection.planningComplete) {
+      finalChargingSelection = initialSelection;
+      planningGeometry = initialGeometry;
+    }
   }
 
   let routedChargingStopIds: string[] = [];
   let routedChargingWaypointIndices: number[] = [];
+  let routedChargingPlanValidated = false;
 
   const sameStopIds = (a: string[], b: string[]) =>
     a.length === b.length && a.every((id, index) => id === b[index]);
@@ -785,8 +785,8 @@ export async function planRoute(
         lon: stop.site.lon,
         routeDistanceKm: stop.routeDistanceKm,
       })),
-      routedGeometry,
-      selectedSpecialFerry?.ferry.routing === "virtual",
+      planningGeometry,
+      true,
     );
 
     const virtualFerry = selectedSpecialFerry?.ferry.routing === "virtual"
@@ -864,34 +864,8 @@ export async function planRoute(
       break;
     }
 
-    if (fixedFirstChargingStop) {
-      const first = normalizedChargingWaypoints[0];
-      const site = fixedFirstChargingStop.site;
-      const distance = chargingRoute.legDistancesM?.[0];
-
-      if (!first ||
-          first.lat !== site.lat ||
-          first.lon !== site.lon ||
-          distance === undefined ||
-          distance <= 0) {
-        console.warn("[LowSoC] Ungueltiger erster OSRM-Ladestopp");
-        break;
-      }
-    }
-
     finalRoute = chargingRoute;
-
-    if (
-      fixedFirstChargingStop &&
-      normalizedChargingWaypoints.length > 0 &&
-      normalizedChargingWaypoints[0].lat === fixedFirstChargingStop.site.lat &&
-      normalizedChargingWaypoints[0].lon === fixedFirstChargingStop.site.lon &&
-      chargingRoute.legDistancesM?.[0] !== undefined &&
-      chargingRoute.legDistancesM[0] > 0
-    ) {
-      firstStopRouteDistanceKm =
-        chargingRoute.legDistancesM[0] / 1000;
-    }
+    routedChargingPlanValidated = false;
 
     routedChargingStopIds = selectedChargingStopIds;
     routedChargingWaypointIndices = chargingWaypointIndices;
@@ -945,16 +919,20 @@ export async function planRoute(
         )
       : null;
 
-    const updatedStops = actualLegs &&
+    const recalculated = actualLegs &&
       actualLegs.length === stopsForRouting.length + 1
-      ? recalculateStops(
+      ? recalculateOptimizedStops(
           actualLegs,
+          stopsForRouting.map(stop => stop.departureSoc),
           startSoc,
           capacityKwh,
           finalPrediction.energyKwh,
           targetArrivalSoc,
+          maxDepartureSoc,
         )
       : null;
+
+    const updatedStops = recalculated?.stops ?? null;
 
     const stableStopsValid =
       actualLegs !== null &&
@@ -978,12 +956,13 @@ export async function planRoute(
           .slice(0, chargingWaypointIndices[i]! + 1)
           .reduce((sum, distance) => sum + distance, 0) / 1000;
 
-        return buildChargingStop(
+        return buildOptimizedChargingStop(
           stop.site,
           routeDistanceKm,
           updatedStops[i]!.arrivalSoc,
           updatedStops[i]!.departureSoc,
           capacityKwh,
+          chargingProfile.curve,
         );
       });
 
@@ -992,9 +971,12 @@ export async function planRoute(
         stops,
         chargingNeeded: true,
         planningComplete: true,
-        plannedArrivalSoc: targetArrivalSoc,
+        plannedArrivalSoc:
+          recalculated?.plannedArrivalSoc ?? null,
         targetArrivalSoc,
       };
+
+      routedChargingPlanValidated = true;
 
       break;
     }
@@ -1010,157 +992,35 @@ export async function planRoute(
       },
     );
 
-    const hasFixedFirstStop =
-      fixedFirstChargingStop !== null &&
-      firstStopRouteDistanceKm !== null &&
-      firstChargingWaypointIndex === 0 &&
-      initialChargingWaypoints !== null &&
-      !selectedSpecialFerry &&
-      !finalRoute.hasFerry;
+    planningGeometry = routedGeometry;
 
-    finalChargingSelection = selectChargingStop(
-      chargingSites,
-      routedGeometry,
-      {
-        startSoc,
-        capacityKwh,
-        routeDistanceKm: finalDistanceKm,
-        energyKwh: finalPrediction.energyKwh,
-        nonDrivingSegmentsKm: finalRoute.nonDrivingSegmentsM.map(
-          (segment) => ({
-            startKm: segment.startM / 1000,
-            endKm: segment.endM / 1000,
-          }),
-        ),
-        targetArrivalSoc,
-        minimumStopArrivalSoc: 10,
-      allowedFirstStopIds,
-      },
+    const verifiedFirstStop =
+      firstReachableChargingSite &&
+      routedChargingStopIds[0] ===
+        `${firstReachableChargingSite.network}:${firstReachableChargingSite.id}` &&
+      finalRoute.legDistancesM &&
+      routedChargingWaypointIndices[0] !== undefined
+        ? {
+            siteKey: routedChargingStopIds[0],
+            routeDistanceKm:
+              finalRoute.legDistancesM
+                .slice(
+                  0,
+                  routedChargingWaypointIndices[0] + 1,
+                )
+                .reduce(
+                  (sum, distance) => sum + distance,
+                  0,
+                ) / 1000,
+          }
+        : undefined;
+
+    finalChargingSelection = chooseOptimizedPlan(
+      finalRoute,
+      planningGeometry,
+      finalPrediction.energyKwh,
+      verifiedFirstStop,
     );
-
-    if (hasFixedFirstStop) {
-      const next = selectChargingStop(
-        chargingSites,
-        routedGeometry,
-        {
-          startSoc: fixedFirstChargingStop.departureSoc,
-          capacityKwh,
-          routeDistanceKm: finalDistanceKm,
-          energyKwh: finalPrediction.energyKwh,
-          nonDrivingSegmentsKm: finalRoute.nonDrivingSegmentsM.map(
-            (segment) => ({
-              startKm: segment.startM / 1000,
-              endKm: segment.endM / 1000,
-            }),
-          ),
-          targetArrivalSoc,
-          minimumStopArrivalSoc: 10,
-          initialRouteDistanceKm: firstStopRouteDistanceKm ?? undefined,
-        },
-      );
-      finalChargingSelection = combineChargingStops(
-        fixedFirstChargingStop,
-        next,
-      );
-    }
-  }
-
-  // Nur übernehmen, wenn noch keine Lade-Route geroutet wurde.
-  if (
-    routedChargingStopIds.length === 0 &&
-    finalChargingSelection.stops.length <= 1 &&
-    fixedFirstChargingStop &&
-    initialChargingRoute &&
-    initialChargingWaypoints?.length === 1 &&
-    firstChargingWaypointIndex === 0 &&
-    waypoints.length === 0 &&
-    !selectedSpecialFerry &&
-    !initialChargingRoute.hasFerry
-  ) {
-    finalRoute = initialChargingRoute;
-    finalDistanceKm = finalRoute.distanceM / 1000;
-    finalDurationSeconds = finalRoute.durationS;
-    finalDrivingDistanceKm = finalRoute.drivingDistanceM / 1000;
-    finalDrivingDurationSeconds = finalRoute.drivingDurationS;
-    finalAvgSpeedKmh = finalDrivingDurationSeconds > 0
-      ? finalDrivingDistanceKm / (finalDrivingDurationSeconds / 3600)
-      : 0;
-
-    const sample = downsample(
-      finalRoute.coordinates,
-      Math.min(ELEVATION_MAX_POINTS, finalRoute.coordinates.length),
-    );
-    const heights = await fetchElevations(sample);
-    finalElevationOk = heights !== null;
-    const elevation = heights
-      ? summarizeElevation(heights)
-      : { ascentM: 0, descentM: 0 };
-    finalAscentM = elevation.ascentM;
-    finalDescentM = elevation.descentM;
-
-    finalPrediction = predictConsumption({
-      distanceKm: finalDrivingDistanceKm,
-      avgSpeedKmh: finalAvgSpeedKmh,
-      tempC,
-      ascentM: finalAscentM,
-      descentM: finalDescentM,
-      baseWhPerKm: base.baseWhPerKm,
-      referenceSpeedKmh: base.referenceSpeedKmh,
-    });
-
-    routedGeometry = downsample(
-      finalRoute.coordinates,
-      Math.min(MAP_MAX_POINTS, finalRoute.coordinates.length),
-    ).map(([lon, lat]) => [lat, lon]);
-  }
-
-  let fixedLowSocSelection = null;
-
-  if (
-    fixedFirstChargingStop &&
-    initialChargingRoute === finalRoute &&
-    firstStopRouteDistanceKm !== null &&
-    finalDrivingDistanceKm > 0 &&
-    initialChargingWaypoints?.length === 1 &&
-    firstChargingWaypointIndex === 0 &&
-    waypoints.length === 0 &&
-    !selectedSpecialFerry &&
-    !finalRoute.hasFerry
-  ) {
-    const energy = calculateFirstStopEnergy({
-      startSoc,
-      capacityKwh,
-      drivingDistanceKm: finalDrivingDistanceKm,
-      firstStopDistanceKm: firstStopRouteDistanceKm,
-      totalEnergyKwh: finalPrediction.energyKwh,
-      targetArrivalSoc,
-    });
-
-    if (energy?.feasible) {
-      fixedLowSocSelection = buildChargingStop(
-        fixedFirstChargingStop.site,
-        firstStopRouteDistanceKm,
-        energy.arrivalSoc,
-        energy.departureSoc,
-        capacityKwh,
-      );
-    }
-  }
-
-  if (fixedLowSocSelection) {
-    finalChargingSelection = {
-      stop: fixedLowSocSelection,
-      stops: [fixedLowSocSelection],
-      chargingNeeded: true,
-      planningComplete: true,
-      plannedArrivalSoc: targetArrivalSoc,
-      targetArrivalSoc,
-    };
-    routedChargingStopIds = [
-      `${fixedLowSocSelection.site.network}:${fixedLowSocSelection.site.id}`,
-    ];
-    routedChargingWaypointIndices = [firstChargingWaypointIndex];
-
   }
 
   // Ladeplanung nur dann als abgeschlossen melden, wenn
@@ -1179,7 +1039,7 @@ export async function planRoute(
       stop.routeDistanceKm < finalDistanceKm &&
       stop.arrivalSoc > 0 &&
       stop.arrivalSoc <= stop.departureSoc &&
-      stop.departureSoc <= 100 &&
+      stop.departureSoc <= maxDepartureSoc + 0.000001 &&
       (index === 0 ||
         stop.routeDistanceKm > stops[index - 1]!.routeDistanceKm)
     );
@@ -1221,8 +1081,13 @@ export async function planRoute(
     chargingLegsValid &&
     chargingStopsPlausible &&
     (finalSelectedStopIds.length === 0
-      ? finalChargingSelection.planningComplete
-      : sameStopIds(
+      ? finalChargingSelection.planningComplete &&
+        routedChargingStopIds.length === 0 &&
+        startSoc -
+          finalPrediction.energyKwh / capacityKwh * 100
+          >= targetArrivalSoc - 0.000001
+      : routedChargingPlanValidated &&
+        sameStopIds(
           finalSelectedStopIds,
           routedChargingStopIds,
         ));
@@ -1274,7 +1139,20 @@ export async function planRoute(
       targetArrivalSoc,
       capacityKwh,
       arrivalSoc: finalArrivalSoc,
-      plannedArrivalSoc: finalChargingSelection.plannedArrivalSoc,
+      plannedArrivalSoc: chargingRouteConsistent
+        ? finalChargingSelection.plannedArrivalSoc
+        : null,
+
+      chargingStrategy,
+      maxDepartureSoc,
+      chargingProfileSource: chargingProfile.source,
+      chargingProfileDataStatus: chargingProfile.dataStatus,
+      chargingProfileSessionCount:
+        chargingProfile.historySessionCount,
+      chargingProfileMeasuredBands:
+        chargingProfile.measuredBandCount,
+      chargingStopOverheadMinutes:
+        finalRecommendedStops.length * stopOverheadMinutes,
       osrmIsDefault,
       geometry: routedGeometry,
       motorwayRefs: finalMotorwayRefs,

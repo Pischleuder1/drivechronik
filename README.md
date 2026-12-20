@@ -1,5 +1,7 @@
 # DriveChronik
 
+**Aktuelle Version: v0.9.7**
+
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)](LICENSE)
 
 > **Herkunft:** DriveChronik basiert auf **Tripatlas v0.1.1** von Jan Schultheiss,
@@ -145,6 +147,7 @@ DriveChronik illustration, not the configuration of the actual Tesla.
 - **Jahresanalyse & Abrechnung** — Monatsverlauf nach geschäftlich / privat / Arbeitsweg / unklassifiziert, geschäftliche Jahreskilometer, konfigurierbare Kilometererstattung sowie direkter Jahresbericht mit CSV-/PDF-Export. Der Jahresbericht kann zwischen „Dienstfahrten“ und „Alle Fahrten“ umgeschaltet werden; die Kilometererstattung wird auch in der Gesamtansicht ausschließlich aus geschäftlichen Kilometern berechnet. PDF-Berichte enthalten Fahrername, Fahrzeugname, normalisierte Modellbezeichnung (`Tesla 3` / `Tesla Y`) und Kennzeichen.
 - **Standzeit-Analytics** — Vampir-Verlust pro Parkvorgang, Standzeiten pro Ort
 - **Routenplaner (experimentell)** — Reichweiten-Check mit echter Route (OSRM), Höhenprofil und deinem persönlichen Verbrauchsprofil aus der eigenen Historie; automatische Ladeplanung mit Tesla-Superchargern und öffentlichen HPC-Ladern entlang der Route, mehreren Ladestopps, Ankunfts-SoC, Ladeziel und geschätzter Ladezeit; alternative Routen und fährenbewusste Streckenführung einschließlich Sassnitz–Rønne; aktuelle Autobahn-Verkehrsmeldungen mit Baustellen, Warnungen und Sperrungen entlang der gewählten Route; alle Annahmen offengelegt
+- **Intelligente Ladestrategien** — Auswahl zwischen schnellster Reise, möglichst wenigen Ladestopps und individuellem Ladelimit von 50 bis 100 %. Die Ladezeit wird anhand der persönlichen DC-Ladehistorie des ausgewählten Fahrzeugs geschätzt. Bei fehlenden Messwerten wird eine Ersatzladekurve verwendet. Die Ladeleistung der Station und fünf Minuten Zeitaufwand je Ladestopp werden berücksichtigt. Starre Ladegrenzen von 80 oder 90 % werden durch strategiebasierte Ladeziele ersetzt.
 - **Routenübergabe & Dash-Integration** — komplette geplante Routen können direkt an `drivechronik-dash` übergeben werden, einschließlich manueller Zwischenziele, empfohlener Ladestopps, Ladeziel-SoC und Endziel. Auf Android öffnet „Im Dash öffnen“ die Route direkt im Dash; auf Desktop oder Laptop kann derselbe Reiseplan per DriveChronik→Dash-QR-Code auf das Smartphone übertragen werden. Die bestehende Google-Maps-Mehrzielroute, QR-Übergabe und Tesla-Zielübergabe bleiben erhalten. Längere Google-Maps-Routen werden automatisch in Teilrouten aufgeteilt.
 
 **Cockpit & Fahrzeug**
@@ -515,7 +518,7 @@ Der Tessie-Import rekonstruiert Fahrten und Ladevorgänge und schützt bereits v
 
 - **Braucht TeslaMate** als Datenquelle — DriveChronik spricht nicht selbst mit der Tesla-API und weckt dein Auto nie
 - **Zahlenformatierung** aktuell durchgehend de-DE (Dezimalkomma), auch in der englischen UI
-- **Routenplaner** ist experimentell — automatische Ladeplanung mit Tesla-Superchargern und öffentlichen HPC-Ladern sowie aktuelle Autobahn-Verkehrsmeldungen entlang der Route sind vorhanden; die Ladezeit wird derzeit noch konservativ geschätzt; Standard-Routing über den öffentlichen OSRM-Demo-Server
+- **Routenplaner** ist experimentell — automatische Ladeplanung mit Tesla-Superchargern und öffentlichen HPC-Ladern sowie aktuelle Autobahn-Verkehrsmeldungen entlang der Route sind vorhanden; die Ladezeit wird anhand persönlicher DC-Ladekurven beziehungsweise Ersatzladekurven geschätzt; tatsächliche Ladezeiten können abweichen; Standard-Routing über den öffentlichen OSRM-Demo-Server
 - **Kein steuerrechtliches Gutachten**: Exporte sind fahrtenbuch-artig mit Audit-Log, aber die Anerkennung beim Finanzamt ist einzelfallabhängig
 
 ## Mitmachen & Sicherheit

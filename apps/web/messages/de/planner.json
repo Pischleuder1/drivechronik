@@ -34,7 +34,13 @@
     "routingCustomHint": "eigener OSRM-Server (OSRM_URL).",
     "addWaypoint": "Zwischenziel hinzufügen",
     "targetSoc": "Ziel-SoC (%)",
-    "targetSocHint": "Gewünschte Batteriereserve bei Ankunft am Ziel."
+    "targetSocHint": "Gewünschte Batteriereserve bei Ankunft am Ziel.",
+    "chargingStrategy": "Ladestrategie",
+    "strategyFastest": "Schnellste Reise",
+    "strategyFewest": "Wenigste Ladestopps",
+    "strategyCustom": "Individuelles Ladelimit",
+    "maxCharge": "Maximaler Ladestand",
+    "chargingStrategyHint": "Die Ladezeit wird aus der persönlichen Ladekurve und der verfügbaren Ladeleistung geschätzt."
   },
   "errors": {
     "missingStart": "Bitte einen Startpunkt wählen.",
@@ -76,7 +82,7 @@
     "plannedChargingStops": "{count, plural, one {# geplanter Ladestopp} other {# geplante Ladestopps}}",
     "noChargingStops": "keine Ladestopps nötig",
     "totalTravelTime": "Gesamtreisezeit",
-    "travelWithCharging": "Fahrt, Fähre und Laden",
+    "travelWithCharging": "Fahrt, Fähre, Laden und 5 Min. je Ladestopp",
     "noExtraBreaks": "ohne zusätzliche Pausen",
     "arrivalWithoutCharging": "Ankunft ohne Laden",
     "plannedArrival": "Geplanter Ankunfts-SoC",
@@ -161,7 +167,11 @@
     "ascent": "Anstieg",
     "descentRegen": "Rekuperation bergab",
     "total": "Gesamt",
-    "footer": "Experimentelle Prognose auf Basis von Annahmen (Fahrstil, Wind, Beladung, Reifen, Klima bleiben unberücksichtigt). Reserve einplanen."
+    "footer": "Experimentelle Prognose auf Basis von Annahmen (Fahrstil, Wind, Beladung, Reifen, Klima bleiben unberücksichtigt). Reserve einplanen.",
+    "chargingProfile": "Persönliche Ladekurve",
+    "chargingProfileDesc": "{sessions} Ladevorgänge berücksichtigt; {measured} von 20 SoC-Bereichen messwertbasiert. Übrige Bereiche geschätzt.",
+    "chargingStrategy": "Ladestrategie",
+    "chargingProfileUnavailable": "Ladehistorie nicht verfügbar – Ersatzkurve verwendet."
   },
   "destinationSearch": {
     "placeholder": "Zieladresse suchen…",

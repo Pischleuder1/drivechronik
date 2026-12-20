@@ -122,7 +122,11 @@ export function PlannerPdfExportButton({
           durationSeconds: plan.durationSeconds,
           totalChargingMinutes,
           totalTravelSeconds:
-            plan.durationSeconds + totalChargingMinutes * 60,
+            plan.durationSeconds +
+            (
+              totalChargingMinutes +
+              plan.chargingStopOverheadMinutes
+            ) * 60,
 
           avgSpeedKmh: plan.avgSpeedKmh,
           energyKwh: plan.energyKwh,

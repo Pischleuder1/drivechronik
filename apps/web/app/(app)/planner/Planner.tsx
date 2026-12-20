@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import type {
+  ChargingStrategy,
+} from "../../../lib/charging/chargingOptimizer";
 import { MapPin, Navigation, Plus, TriangleAlert } from "lucide-react";
 import { formatDuration } from "@drivechronik/core";
 import type { PlannerPlace, PlannerStatus } from "../../../lib/planner";
@@ -141,6 +144,12 @@ export function Planner({
 
   const [soc, setSoc] = useState(String(defaultSoc));
   const [targetSoc, setTargetSoc] = useState("20");
+
+  const [chargingStrategy, setChargingStrategy] =
+    useState<ChargingStrategy>("fastest");
+
+  const [maxDepartureSoc, setMaxDepartureSoc] =
+    useState(80);
   const [tempC, setTempC] = useState(String(defaultTempC));
   const [capacityKwh, setCapacityKwh] = useState(String(defaultCapacityKwh));
 
@@ -417,6 +426,11 @@ export function Planner({
       targetArrivalSoc: targetSocNum,
       tempC: tempNum,
       capacityKwh: capNum,
+      chargingStrategy,
+      maxDepartureSoc:
+        chargingStrategy === "custom"
+          ? maxDepartureSoc
+          : 100,
       routeOptionId,
     });
     if (!res.ok) {
@@ -825,6 +839,68 @@ export function Planner({
               </p>
             </div>
           </div>
+
+          {/* Individuelle Ladestrategie */}
+          <div className="rounded-2xl border border-neutral-200 bg-white p-3 sm:col-span-2 md:p-4 dark:border-neutral-800 dark:bg-neutral-900">
+            <label
+              htmlFor="planner-charging-strategy"
+              className="block text-xs font-medium text-neutral-500 dark:text-neutral-400"
+            >
+              {t("form.chargingStrategy")}
+            </label>
+
+            <select
+              id="planner-charging-strategy"
+              value={chargingStrategy}
+              disabled={pending}
+              onChange={(e) =>
+                setChargingStrategy(
+                  e.target.value as ChargingStrategy
+                )
+              }
+              className="mt-2 w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm font-medium dark:border-neutral-700 dark:bg-neutral-950"
+            >
+              <option value="fastest">
+                {t("form.strategyFastest")}
+              </option>
+              <option value="fewest-stops">
+                {t("form.strategyFewest")}
+              </option>
+              <option value="custom">
+                {t("form.strategyCustom")}
+              </option>
+            </select>
+
+            {chargingStrategy === "custom" && (
+              <div className="mt-3">
+                <label
+                  htmlFor="planner-max-charge"
+                  className="block text-sm font-medium"
+                >
+                  {t("form.maxCharge")}:
+                  {" "}{maxDepartureSoc} %
+                </label>
+
+                <input
+                  id="planner-max-charge"
+                  type="range"
+                  min={50}
+                  max={100}
+                  step={5}
+                  value={maxDepartureSoc}
+                  disabled={pending}
+                  onChange={(e) =>
+                    setMaxDepartureSoc(Number(e.target.value))
+                  }
+                  className="mt-2 w-full accent-sky-600"
+                />
+              </div>
+            )}
+
+            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+              {t("form.chargingStrategyHint")}
+            </p>
+          </div>
         </div>
 
         {error && (
@@ -959,7 +1035,11 @@ function Result({
   );
 
   const totalTravelSeconds =
-    plan.durationSeconds + totalChargingMinutes * 60;
+    plan.durationSeconds +
+    (
+      totalChargingMinutes +
+      plan.chargingStopOverheadMinutes
+    ) * 60;
 
   const trafficRoadworkCount = plan.trafficEvents.filter(
     (event) => event.type === "roadwork",
@@ -1392,6 +1472,36 @@ function Assumptions({ plan }: { plan: PlanResult }) {
             capacity: Math.round(plan.capacityKwh),
           })}
         />
+        <Row
+          term={t("assumptions.chargingProfile")}
+          desc={t("assumptions.chargingProfileDesc", {
+            sessions: plan.chargingProfileSessionCount,
+            measured: plan.chargingProfileMeasuredBands,
+          })}
+        />
+
+        <Row
+          term={t("assumptions.chargingStrategy")}
+          desc={
+            (
+              plan.chargingStrategy === "fastest"
+                ? t("form.strategyFastest")
+                : plan.chargingStrategy === "fewest-stops"
+                  ? t("form.strategyFewest")
+                  : t("form.strategyCustom")
+            ) + " · " +
+            t("form.maxCharge") + " " +
+            plan.maxDepartureSoc + " %"
+          }
+        />
+
+        {plan.chargingProfileDataStatus === "unavailable" && (
+          <Row
+            term={t("assumptions.chargingProfile")}
+            desc={t("assumptions.chargingProfileUnavailable")}
+          />
+        )}
+
         <Row
           term={t("assumptions.routing")}
           desc={

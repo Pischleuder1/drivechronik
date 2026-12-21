@@ -1,4 +1,6 @@
 import { getTranslations } from "next-intl/server";
+import { getShortDriveLimitMeters } from "../../lib/appSettings";
+import { isShortDrive } from "../../lib/shortDriveFilter";
 import {
   getVehicleStatus,
   getOpenSessionStatus,
@@ -97,7 +99,13 @@ async function OnboardingCard() {
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    showShort?: string | string[];
+  }>;
+}) {
   const vehicleId = await getActiveVehicleId();
   const t = await getTranslations("dashboard");
 
@@ -107,7 +115,17 @@ export default async function DashboardPage() {
 
   const vehicles = await getVehicles();
 
-  const [status, openSession, recentDrives, today, week, lastCharge, unclassifiedCount] =
+  const [
+    status,
+    openSession,
+    recentDrivesRaw,
+    today,
+    week,
+    lastCharge,
+    unclassifiedCount,
+    shortDriveLimit,
+    query,
+  ] =
     await Promise.all([
       getVehicleStatus(vehicleId),
       getOpenSessionStatus(vehicleId),
@@ -116,7 +134,26 @@ export default async function DashboardPage() {
       getWeekStats(vehicleId),
       getLastCharge(vehicleId),
       getUnclassifiedCount(vehicleId),
+      getShortDriveLimitMeters(),
+      searchParams,
     ]);
+
+  const showShortDrives = query.showShort === "1";
+
+  const hasShortDrives = recentDrivesRaw.some(
+    (drive) => isShortDrive(drive, shortDriveLimit),
+  );
+
+  // Bei ausgeblendeten Kurzfahrten die Liste aus
+  // aelteren sichtbaren Fahrten wieder auffuellen.
+  const recentDrives =
+    hasShortDrives && !showShortDrives
+      ? await getRecentDrives(
+          vehicleId,
+          5,
+          shortDriveLimit,
+        )
+      : recentDrivesRaw;
 
   const weekSeries = await getDashboardWeekSeries(vehicleId);
 
@@ -190,6 +227,9 @@ export default async function DashboardPage() {
           drives={recentDrives}
           tracks={driveTracks}
           car={car}
+          shortDriveLimit={shortDriveLimit}
+          hasShortDrives={hasShortDrives}
+          showShortDrives={showShortDrives}
         />
 
         <DashboardWeekCharts data={weekSeries} />

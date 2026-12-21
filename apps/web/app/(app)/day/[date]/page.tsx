@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { getShortDriveLimitMeters } from "../../../../lib/appSettings";
+import { partitionShortDrives } from "../../../../lib/shortDriveFilter";
 import { getLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Car, Clock3, Download, Route, Zap } from "lucide-react";
 import { formatDuration, formatKm, formatKwh } from "@drivechronik/core";
@@ -29,8 +32,12 @@ export const dynamic = "force-dynamic";
 
 export default async function DayPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ date: string }>;
+  searchParams: Promise<{
+    showShort?: string | string[];
+  }>;
 }) {
   const [t, locale] = await Promise.all([
     getTranslations("day"),
@@ -68,7 +75,28 @@ export default async function DayPage({
 
   const vehicles = await getVehicles();
 
-  const timeline = await getDayTimeline(current.id, date);
+  const [timeline, shortDriveLimit, query] =
+    await Promise.all([
+      getDayTimeline(current.id, date),
+      getShortDriveLimitMeters(),
+      searchParams,
+    ]);
+
+  const showShortDrives = query.showShort === "1";
+
+  const { visible, short } = partitionShortDrives(
+    timeline.drives,
+    shortDriveLimit,
+  );
+
+  // Nur die Anzeige filtern.
+  // Die originale Timeline bleibt fuer alle Summen erhalten.
+  const visibleTimeline = {
+    ...timeline,
+    drives: showShortDrives
+      ? timeline.drives
+      : visible,
+  };
   const parkLossById = await getParkLossForSessions(
     timeline.parks.map((p) => p.id),
   );
@@ -78,7 +106,7 @@ export default async function DayPage({
     name: t.name,
     color: t.color,
   }));
-  const driveIds = timeline.drives.map((d) => d.id);
+  const driveIds = visibleTimeline.drives.map((d) => d.id);
   const now = Date.now();
 
   // Day totals (drives only).
@@ -227,7 +255,47 @@ export default async function DayPage({
             hint={t("emptyHint")}
           />
         ) : (
-          <BulkSelectionProvider allIds={driveIds} tags={tagOptions}>
+          <BulkSelectionProvider
+            key={`${date}-${showShortDrives}-${shortDriveLimit}`}
+            allIds={driveIds}
+            tags={tagOptions}
+          >
+            {short.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900">
+                <div>
+                  <p className="font-medium text-neutral-700 dark:text-neutral-200">
+                    {t(
+                      showShortDrives
+                        ? "shortDriveFilter.shown"
+                        : "shortDriveFilter.hidden",
+                      {
+                        count: short.length,
+                        meters: shortDriveLimit,
+                      },
+                    )}
+                  </p>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {t("shortDriveFilter.totals")}
+                  </p>
+                </div>
+
+                <Link
+                  href={
+                    showShortDrives
+                      ? `/day/${date}`
+                      : `/day/${date}?showShort=1`
+                  }
+                  scroll={false}
+                  className={buttonClasses("secondary", "sm")}
+                >
+                  {t(
+                    showShortDrives
+                      ? "shortDriveFilter.hide"
+                      : "shortDriveFilter.show",
+                  )}
+                </Link>
+              </div>
+            )}
             {driveIds.length > 0 && (
               <div className="mb-3 flex items-center justify-end">
                 <SelectionToggle />
@@ -235,7 +303,7 @@ export default async function DayPage({
             )}
 
             <Timeline
-              timeline={timeline}
+              timeline={visibleTimeline}
               tz={APP_TIMEZONE}
               now={now}
               parkLossById={parkLossById}

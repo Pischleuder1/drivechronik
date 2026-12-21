@@ -72,6 +72,12 @@
     "allDone": "All done",
     "importedExtra": "plus {count} historical (import)"
   },
+  "shortDriveFilter": {
+    "hidden": "Short drives under {meters} m hidden",
+    "shown": "Short drives under {meters} m shown",
+    "show": "Show",
+    "hide": "Hide"
+  },
   "recentDrives": {
     "title": "Recent drives",
     "empty": "No drives yet",

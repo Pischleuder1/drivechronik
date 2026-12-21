@@ -153,6 +153,17 @@
     "invalidEfficiencyValue": "Ungültiger Wert (80–400 Wh/km).",
     "invalidReimbursementRate": "Ungültiger Erstattungssatz (0,00–10,00 €/km)."
   },
+  "shortDriveFilter": {
+    "title": "Kurzfahrtenfilter",
+    "label": "Mindestfahrstrecke",
+    "disabled": "Keine Filterung",
+    "meters": "{meters} Meter",
+    "recommended": "{meters} Meter (empfohlen)",
+    "saving": "Speichert …",
+    "saved": "Gespeichert.",
+    "invalid": "Ungültige Mindestfahrstrecke.",
+    "hint": "Blendet abgeschlossene Kurzfahrten unabhängig von ihrer Klassifizierung aus der Anzeige aus. Fahrtdaten, Kilometerstände, Auswertungen und Exporte bleiben vollständig erhalten."
+  },
   "reimbursementRate": {
     "title": "Kilometererstattung",
     "label": "Erstattungssatz",

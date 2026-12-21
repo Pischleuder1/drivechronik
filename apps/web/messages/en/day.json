@@ -1,4 +1,11 @@
 {
+  "shortDriveFilter": {
+    "hidden": "{count, plural, one {# short drive} other {# short drives}} under {meters} m hidden",
+    "shown": "{count, plural, one {# short drive} other {# short drives}} under {meters} m shown",
+    "show": "Show",
+    "hide": "Hide",
+    "totals": "Daily totals still include every drive."
+  },
   "pageTitle": "Day",
   "emptyTitle": "No drives on this day.",
   "emptyHint": "No drives, parks, or charging sessions were recorded on this day.",

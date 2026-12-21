@@ -1,4 +1,11 @@
 {
+  "shortDriveFilter": {
+    "hidden": "{count, plural, one {# Kurzfahrt} other {# Kurzfahrten}} unter {meters} m ausgeblendet",
+    "shown": "{count, plural, one {# Kurzfahrt} other {# Kurzfahrten}} unter {meters} m eingeblendet",
+    "show": "Einblenden",
+    "hide": "Ausblenden",
+    "totals": "Die Tagessummen enthalten weiterhin alle Fahrten."
+  },
   "pageTitle": "Tag",
   "emptyTitle": "Keine Fahrten an diesem Tag.",
   "emptyHint": "An diesem Tag wurden keine Fahrten, Park- oder Ladevorgänge aufgezeichnet.",

@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-21
+
+### Added
+
+- Configurable short-drive display filter with minimum
+  distances of 50, 100, 200 or 500 metres.
+- Persistent filter setting, disabled by default.
+- Show or hide short drives in the daily timeline and
+  desktop dashboard.
+- German and English translations.
+
+### Changed
+
+- Replace hidden recent short drives with older visible
+  drives in the dashboard and its route map.
+- Restrict bulk selection in the daily timeline to
+  currently visible drives.
+
+### Preserved
+
+- Original drive records, classifications and odometer data.
+- Complete daily and weekly statistics, reports and exports.
+- TeslaMate data and existing database schema.
+
+### Tests
+
+- Added 10 short-drive filter regression tests.
+- Verified the filter locally using synthetic short drives.
+
+
 ## [0.9.7] - 2026-12-20
 
 ### Added

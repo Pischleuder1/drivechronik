@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import {
   chargeSessions,
   drives,
@@ -11,6 +11,7 @@ import {
 } from "@drivechronik/db";
 import { matchPlace, type MatchablePlace } from "@drivechronik/core";
 import { db } from "./db";
+import type { ShortDriveLimitMeters } from "./shortDriveFilter";
 import { APP_TIMEZONE } from "./config";
 import { dayBounds, shiftDate, todayInAppTz } from "./day";
 
@@ -171,6 +172,7 @@ export interface RecentDriveRow {
 export async function getRecentDrives(
   vehicleId: number,
   limit = 5,
+  minimumMeters: ShortDriveLimitMeters = 0,
 ): Promise<RecentDriveRow[]> {
   const sp = places;
   const rows = await db
@@ -190,7 +192,20 @@ export async function getRecentDrives(
       endLon: drives.endLon,
     })
     .from(drives)
-    .where(and(eq(drives.vehicleId, vehicleId), sql`${drives.endTime} IS NOT NULL`))
+    .where(and(
+      eq(drives.vehicleId, vehicleId),
+      isNotNull(drives.endTime),
+      minimumMeters > 0
+        ? or(
+            isNull(drives.distanceKm),
+            lt(drives.distanceKm, 0),
+            gte(
+              drives.distanceKm,
+              minimumMeters / 1000,
+            ),
+          )
+        : undefined,
+    ))
     .orderBy(desc(drives.startTime))
     .limit(limit);
 

@@ -8,6 +8,13 @@ import {
 import { settings } from "@drivechronik/db";
 
 import { db } from "./db";
+
+import {
+  DEFAULT_SHORT_DRIVE_LIMIT_METERS,
+  parseShortDriveLimit,
+  type ShortDriveLimitMeters,
+} from "./shortDriveFilter";
+
 import { parseBusinessReimbursementRate } from "./appSettingsLogic";
 
 export const BUSINESS_REIMBURSEMENT_RATE_KEY =
@@ -63,3 +70,23 @@ export async function getDriverName(vehicleId?: number): Promise<string> {
     : "";
 }
 
+
+
+// Anzeigeeinstellung: keine Veraenderung der Fahrtdaten.
+export const SHORT_DRIVE_LIMIT_KEY =
+  "short_drive_limit_meters";
+
+export async function getShortDriveLimitMeters():
+  Promise<ShortDriveLimitMeters> {
+
+  const rows = await db
+    .select({ value: settings.value })
+    .from(settings)
+    .where(eq(settings.key, SHORT_DRIVE_LIMIT_KEY))
+    .limit(1);
+
+  return (
+    parseShortDriveLimit(rows[0]?.value) ??
+    DEFAULT_SHORT_DRIVE_LIMIT_METERS
+  );
+}

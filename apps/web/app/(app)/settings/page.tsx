@@ -14,7 +14,11 @@ import {
   Upload,
   Wand2,
 } from "lucide-react";
-import { getBusinessReimbursementRateEurPerKm, getDriverName } from "../../../lib/appSettings";
+import {
+  getBusinessReimbursementRateEurPerKm,
+  getDriverName,
+  getShortDriveLimitMeters,
+} from "../../../lib/appSettings";
 import { APP_TIMEZONE } from "../../../lib/config";
 import { getActiveVehicleId } from "../../../lib/activeVehicle";
 import { formatRelativeTime } from "../../../lib/day";
@@ -27,6 +31,7 @@ import { EfficiencyOverrideForm } from "./EfficiencyOverrideForm";
 import { VehicleAppearanceForm } from "./VehicleAppearanceForm";
 import { PasswordChangeForm } from "./PasswordChangeForm";
 import { ReimbursementRateForm } from "./ReimbursementRateForm";
+import { ShortDriveFilterForm } from "./ShortDriveFilterForm";
 import { ReportIdentityForm } from "./ReportIdentityForm";
 import { SoftwareTimeline } from "./SoftwareTimeline";
 import { DiagnosticsCard } from "./DiagnosticsCard";
@@ -65,6 +70,7 @@ export default async function SettingsPage() {
     syncRows,
     reimbursementRate,
     driverName,
+    shortDriveLimit,
   ] = await Promise.all([
     getTranslations("settings"),
     getLocale(),
@@ -72,6 +78,7 @@ export default async function SettingsPage() {
     getSyncState(),
     getBusinessReimbursementRateEurPerKm(),
     getDriverName(activeVehicleId ?? undefined),
+    getShortDriveLimitMeters(),
   ]);
 
   const softwareUpdates =
@@ -263,6 +270,12 @@ export default async function SettingsPage() {
 
       <Card title={t("reimbursementRate.title")}>
         <ReimbursementRateForm currentRate={reimbursementRate} />
+      </Card>
+
+      <Card title={t("shortDriveFilter.title")}>
+        <ShortDriveFilterForm
+          currentLimit={shortDriveLimit}
+        />
       </Card>
 
       <div className="mt-6 grid gap-5 md:grid-cols-2">

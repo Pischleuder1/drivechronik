@@ -72,6 +72,12 @@
     "allDone": "Alles erledigt",
     "importedExtra": "zzgl. {count} historische (Import)"
   },
+  "shortDriveFilter": {
+    "hidden": "Kurzfahrten unter {meters} m ausgeblendet",
+    "shown": "Kurzfahrten unter {meters} m eingeblendet",
+    "show": "Einblenden",
+    "hide": "Ausblenden"
+  },
   "recentDrives": {
     "title": "Letzte Fahrten",
     "empty": "Noch keine Fahrten",

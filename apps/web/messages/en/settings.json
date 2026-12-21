@@ -153,6 +153,17 @@
     "invalidEfficiencyValue": "Invalid value (80–400 Wh/km).",
     "invalidReimbursementRate": "Invalid reimbursement rate (€0.00–€10.00/km)."
   },
+  "shortDriveFilter": {
+    "title": "Short drive filter",
+    "label": "Minimum drive distance",
+    "disabled": "No filtering",
+    "meters": "{meters} metres",
+    "recommended": "{meters} metres (recommended)",
+    "saving": "Saving …",
+    "saved": "Saved.",
+    "invalid": "Invalid minimum drive distance.",
+    "hint": "Hides completed short drives from the display regardless of their classification. Drive records, odometer readings, analytics and exports remain complete."
+  },
   "reimbursementRate": {
     "title": "Mileage reimbursement",
     "label": "Reimbursement rate",

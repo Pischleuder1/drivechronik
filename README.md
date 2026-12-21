@@ -1,6 +1,6 @@
 # DriveChronik
 
-**Aktuelle Version: v0.9.7**
+**Aktuelle Version: v0.9.8**
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)](LICENSE)
 
@@ -125,6 +125,7 @@ DriveChronik illustration, not the configuration of the actual Tesla.
 
 **Fahrtenarchiv (der Kern)**
 - **Tagesansicht** — Datum wählen → jede Fahrt als atomarer Eintrag: `08:14–08:47 · Zuhause → Kunde Müller · 27,3 km · Geschäftlich`; Parken und Laden interleaved als Timeline
+- **Kurzfahrtenfilter** — einstellbare Mindestfahrstrecke von 50, 100, 200 oder 500 Metern zum Ausblenden kurzer Rangier- und Umparkfahrten in der Tagesansicht und den letzten Fahrten des Desktop-Dashboards. Ausgeblendete Fahrten können jederzeit wieder angezeigt werden. Originaldaten, Klassifizierungen, Kilometer, Statistiken und Exporte bleiben vollständig erhalten. Standardmäßig ist der Filter ausgeschaltet.
 - **Klassifizieren & Annotieren** — privat / geschäftlich / Arbeitsweg per Segmented Control, Zweck, Kunde, Projekt, Notizen und Tags; Änderungen bleiben mit ihrer Herkunft bzw. Regel-Provenienz nachvollziehbar
 - **Auto-Klassifizierungs-Regeln** — Regeln mit Start-/Zielort, Wochentagen und optionalem Abfahrts-Zeitfenster klassifizieren neue unklassifizierte Fahrten automatisch. Vor dem Speichern zeigt eine Vorschau, wie viele Fahrten zur Regel passen und auf wie viele offene Fahrten sie tatsächlich angewendet würde. Eine neue Regel kann außerdem direkt aus einer vorhandenen Fahrt vorbereitet werden. Manuell getroffene Klassifizierungen werden nicht überschrieben.
 

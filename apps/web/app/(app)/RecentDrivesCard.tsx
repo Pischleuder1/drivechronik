@@ -32,10 +32,16 @@ export async function RecentDrivesCard({
   drives,
   tracks,
   car,
+  shortDriveLimit = 0,
+  hasShortDrives = false,
+  showShortDrives = false,
 }: {
   drives: RecentDriveRow[];
   tracks: DriveTrack[];
   car: RecentDrivesCarInfo | null;
+  shortDriveLimit?: number;
+  hasShortDrives?: boolean;
+  showShortDrives?: boolean;
 }) {
   const [t, tCommon] = await Promise.all([
     getTranslations("dashboard"),
@@ -75,6 +81,30 @@ export async function RecentDrivesCard({
             <ArrowRight aria-hidden size={14} />
           </Link>
         </div>
+
+        {hasShortDrives && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+            <span>
+              {t(
+                showShortDrives
+                  ? "shortDriveFilter.shown"
+                  : "shortDriveFilter.hidden",
+                { meters: shortDriveLimit },
+              )}
+            </span>
+            <Link
+              href={showShortDrives ? "/" : "/?showShort=1"}
+              scroll={false}
+              className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+            >
+              {t(
+                showShortDrives
+                  ? "shortDriveFilter.hide"
+                  : "shortDriveFilter.show",
+              )}
+            </Link>
+          </div>
+        )}
 
         {drives.length === 0 ? (
           <div className="mt-4">

@@ -22,6 +22,8 @@ import {
 } from "./day";
 import {
   normalizeStatusIntervals,
+  observedStatusEnd,
+  summarizeVehicleStatus,
   sumStatusDurations,
   type VehicleStatusInterval,
   type VehicleStatusKind,
@@ -40,6 +42,7 @@ export interface VehicleStateTimelineResult {
   days: VehicleStateTimelineDay[];
   totals: Record<VehicleStatusKind, number>;
   sleepSharePercent: number | null;
+  sleepOfflineSharePercent: number | null;
   coveragePercent: number;
   trackedSeconds: number;
   periodSeconds: number;
@@ -69,7 +72,10 @@ export async function getVehicleStateTimeline(
   const firstDate = shiftDate(today, -(safeDays - 1));
 
   const rangeStart = dayBounds(firstDate).start;
-  const rangeEnd = dayBounds(today).end;
+  const rangeEnd = observedStatusEnd(
+    dayBounds(today).end,
+    new Date(),
+  );
 
   const [states, driveRows, chargeRows] =
     await Promise.all([
@@ -163,7 +169,7 @@ export async function getVehicleStateTimeline(
       const segments = normalizeStatusIntervals(
         intervals,
         start,
-        end,
+        observedStatusEnd(end, rangeEnd),
       );
 
       return {
@@ -180,29 +186,15 @@ export async function getVehicleStateTimeline(
   );
   const totals = sumStatusDurations(allSegments);
 
-  const trackedSeconds = Object.values(totals).reduce(
-    (sum, seconds) => sum + seconds,
-    0,
-  );
-
   const periodSeconds =
     (rangeEnd.getTime() - rangeStart.getTime()) / 1000;
 
   return {
     days: timelineDays,
     totals,
-    trackedSeconds,
-    periodSeconds,
-    sleepSharePercent:
-      trackedSeconds > 0
-        ? (totals.asleep / trackedSeconds) * 100
-        : null,
-    coveragePercent:
-      periodSeconds > 0
-        ? Math.min(
-            100,
-            (trackedSeconds / periodSeconds) * 100,
-          )
-        : 0,
+    ...summarizeVehicleStatus(
+      totals,
+      periodSeconds,
+    ),
   };
 }

@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-26
+
+### Added
+
+- Combined sleep and offline share in the vehicle
+  status overview.
+- Separate offline duration and confirmed sleep
+  duration indicators.
+- German and English explanations of the distinction
+  between offline and confirmed sleep states.
+
+### Changed
+
+- Display vehicle status percentages with two decimal places.
+- Present six summary indicators in a responsive layout.
+- Keep offline and confirmed sleep states separate.
+
+### Fixed
+
+- Exclude future hours of the current calendar day
+  from vehicle state durations and data coverage.
+- Prevent open vehicle state intervals from extending
+  beyond the actual observation time.
+
+### Preserved
+
+- Original TeslaMate vehicle states and historical records.
+- Driving and charging priority in the status timeline.
+- Existing database schema and synchronization behavior.
+
+### Tests
+
+- Added seven vehicle status regression tests.
+- Verified sleep and offline reporting using synthetic
+  vehicle state intervals in an isolated test environment.
+
+
 ## [0.9.8] - 2026-12-21
 
 ### Added

@@ -1,4 +1,7 @@
 import { Activity } from "lucide-react";
+import {
+  formatStatusPercent,
+} from "../../../lib/vehicleStateTimelineLogic";
 
 import { Panel } from "../../../components/ui/Panel";
 import type {
@@ -52,13 +55,17 @@ function formatClock(date: Date): string {
 
 export function VehicleStateTimeline({
   timeline,
+  locale,
   labels,
 }: {
   timeline: VehicleStateTimelineResult;
+  locale: string;
   labels: {
     title: string;
     subtitle: string;
     sleepShare: string;
+    sleepOfflineShare: string;
+    offlineTime: string;
     sleepTime: string;
     onlineTime: string;
     coverage: string;
@@ -110,16 +117,26 @@ export function VehicleStateTimeline({
         </p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-2 gap-2.5 md:mt-5 md:gap-3 lg:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-2.5 md:mt-5 md:gap-3 lg:grid-cols-3">
+            <Summary
+              label={labels.sleepOfflineShare}
+              value={formatStatusPercent(
+                timeline.sleepOfflineSharePercent,
+                locale,
+              )}
+            />
             <Summary
               label={labels.sleepShare}
-              value={
-                timeline.sleepSharePercent != null
-                  ? `${Math.round(
-                      timeline.sleepSharePercent,
-                    )} %`
-                  : "—"
-              }
+              value={formatStatusPercent(
+                timeline.sleepSharePercent,
+                locale,
+              )}
+            />
+            <Summary
+              label={labels.offlineTime}
+              value={formatDuration(
+                timeline.totals.offline,
+              )}
             />
             <Summary
               label={labels.sleepTime}
@@ -135,9 +152,10 @@ export function VehicleStateTimeline({
             />
             <Summary
               label={labels.coverage}
-              value={`${Math.round(
+              value={formatStatusPercent(
                 timeline.coveragePercent,
-              )} %`}
+                locale,
+              )}
             />
           </div>
 
@@ -172,7 +190,7 @@ export function VehicleStateTimeline({
 
           <div className="mt-5 overflow-x-auto">
             <div className="w-full md:min-w-[680px]">
-              <div className="grid grid-cols-[72px_minmax(0,1fr)_38px] items-end gap-2 pb-2 text-[10px] text-neutral-400 md:grid-cols-[88px_minmax(0,1fr)_54px] md:gap-3">
+              <div className="grid grid-cols-[72px_minmax(0,1fr)_58px] items-end gap-2 pb-2 text-[10px] text-neutral-400 md:grid-cols-[88px_minmax(0,1fr)_68px] md:gap-3">
                 <span />
                 <div className="grid grid-cols-5">
                   <span>00</span>
@@ -217,17 +235,14 @@ export function VehicleStateTimeline({
                     const sleepShare =
                       stateTrackedSeconds > 0 &&
                       trackedSeconds > 0
-                        ? Math.round(
-                            (day.totals.asleep /
-                              trackedSeconds) *
-                              100,
-                          )
+                        ? (day.totals.asleep /
+                            trackedSeconds) * 100
                         : null;
 
                     return (
                       <div
                         key={day.dateKey}
-                        className="grid grid-cols-[72px_minmax(0,1fr)_38px] items-center gap-2 md:grid-cols-[88px_minmax(0,1fr)_54px] md:gap-3"
+                        className="grid grid-cols-[72px_minmax(0,1fr)_58px] items-center gap-2 md:grid-cols-[88px_minmax(0,1fr)_68px] md:gap-3"
                       >
                         <div className="text-[11px] tabular-nums text-neutral-500 md:text-xs dark:text-neutral-400">
                           {formatDay(
@@ -266,9 +281,10 @@ export function VehicleStateTimeline({
                         </div>
 
                         <div className="text-right text-[10px] tabular-nums text-neutral-500 md:text-xs dark:text-neutral-400">
-                          {sleepShare != null
-                            ? `${sleepShare} %`
-                            : "—"}
+                          {formatStatusPercent(
+                            sleepShare,
+                            locale,
+                          )}
                         </div>
                       </div>
                     );

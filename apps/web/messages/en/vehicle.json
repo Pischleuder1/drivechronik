@@ -41,8 +41,8 @@
   "status": {
     "title": "Sleep & vehicle status",
     "subtitle": "Last 30 days from TeslaMate states, drives and charging sessions.",
-    "sleepShare": "Sleep share (recorded time)",
-    "sleepTime": "Sleep time",
+    "sleepShare": "Confirmed sleep share",
+    "sleepTime": "Confirmed sleep time",
     "onlineTime": "Online time",
     "coverage": "Data coverage",
     "asleep": "Asleep",
@@ -52,8 +52,10 @@
     "charging": "Charging",
     "sleep": "Sleep",
     "empty": "No historical vehicle states available yet.",
-    "hint": "Driving and charging override TeslaMate states. Sleep share is calculated from the actually recorded period.",
-    "lowCoverage": "Historical vehicle states are still incomplete for this period. Sleep and online values are therefore not yet representative."
+    "hint": "Tesla may report sleeping vehicles as offline. Offline time is therefore not necessarily confirmed sleep time. Driving and charging override TeslaMate states. Percentages refer to recorded time up to the current moment. Future hours are excluded.",
+    "lowCoverage": "Historical vehicle states are still incomplete for this period. Sleep and online values are therefore not yet representative.",
+    "sleepOfflineShare": "Sleep and offline share",
+    "offlineTime": "Offline time"
   },
   "history": {
     "title": "Long-term trend",

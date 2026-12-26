@@ -6,7 +6,7 @@ import {
   Moon,
   TrendingUp,
 } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { getActiveVehicle } from "../../../lib/activeVehicle";
 import { getVehicles } from "../../../lib/queries";
@@ -560,10 +560,13 @@ export default async function VehiclePage({
 
       <VehicleStateTimeline
         timeline={stateTimeline}
+        locale={await getLocale()}
         labels={{
           title: t("status.title"),
           subtitle: t("status.subtitle"),
           sleepShare: t("status.sleepShare"),
+          sleepOfflineShare: t("status.sleepOfflineShare"),
+          offlineTime: t("status.offlineTime"),
           sleepTime: t("status.sleepTime"),
           onlineTime: t("status.onlineTime"),
           coverage: t("status.coverage"),

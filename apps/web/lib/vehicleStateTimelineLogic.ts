@@ -115,3 +115,60 @@ export function sumStatusDurations(
 
   return totals;
 }
+
+export function observedStatusEnd(
+  dayEnd: Date,
+  observedAt: Date,
+): Date {
+  return new Date(
+    Math.min(
+      dayEnd.getTime(),
+      observedAt.getTime(),
+    ),
+  );
+}
+
+export function summarizeVehicleStatus(
+  totals: Record<VehicleStatusKind, number>,
+  periodSeconds: number,
+) {
+  const trackedSeconds = Object.values(totals)
+    .reduce((sum, seconds) => sum + seconds, 0);
+
+  const share = (seconds: number) =>
+    trackedSeconds > 0
+      ? (seconds / trackedSeconds) * 100
+      : null;
+
+  return {
+    trackedSeconds,
+    periodSeconds,
+    sleepSharePercent: share(totals.asleep),
+    sleepOfflineSharePercent: share(
+      totals.asleep + totals.offline,
+    ),
+    coveragePercent:
+      periodSeconds > 0
+        ? Math.min(
+            100,
+            (trackedSeconds / periodSeconds) * 100,
+          )
+        : 0,
+  };
+}
+
+export function formatStatusPercent(
+  value: number | null,
+  locale: string,
+  digits = 2,
+): string {
+  if (value == null || !Number.isFinite(value)) {
+    return "—";
+  }
+
+  return new Intl.NumberFormat(locale, {
+    style: "percent",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value / 100);
+}

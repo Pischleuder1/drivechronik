@@ -41,8 +41,8 @@
   "status": {
     "title": "Schlaf- & Fahrzeugstatus",
     "subtitle": "Letzte 30 Tage aus TeslaMate-Zuständen, Fahrten und Ladevorgängen.",
-    "sleepShare": "Schlafanteil (erfasste Zeit)",
-    "sleepTime": "Schlafzeit",
+    "sleepShare": "Bestätigter Schlafanteil",
+    "sleepTime": "Bestätigte Schlafzeit",
     "onlineTime": "Online-Zeit",
     "coverage": "Datenabdeckung",
     "asleep": "Schläft",
@@ -52,8 +52,10 @@
     "charging": "Lädt",
     "sleep": "Schlaf",
     "empty": "Noch keine historischen Fahrzeugzustände vorhanden.",
-    "hint": "Fahren und Laden überlagern die TeslaMate-Zustände. Der Schlafanteil bezieht sich auf den tatsächlich erfassten Zeitraum.",
-    "lowCoverage": "Die historischen Fahrzeugzustände sind für diesen Zeitraum noch unvollständig. Schlaf- und Online-Werte sind daher noch nicht repräsentativ."
+    "hint": "Tesla kann schlafende Fahrzeuge als offline melden. Offline-Zeit ist daher nicht automatisch bestätigte Schlafzeit. Fahren und Laden überlagern die TeslaMate-Zustände. Die Prozentwerte beziehen sich auf die erfasste Zeit bis zum aktuellen Zeitpunkt. Zukünftige Stunden werden nicht berücksichtigt.",
+    "lowCoverage": "Die historischen Fahrzeugzustände sind für diesen Zeitraum noch unvollständig. Schlaf- und Online-Werte sind daher noch nicht repräsentativ.",
+    "sleepOfflineShare": "Schlaf- und Offline-Anteil",
+    "offlineTime": "Offline-Zeit"
   },
   "history": {
     "title": "Langzeitverlauf",

@@ -6,7 +6,10 @@
     "tempBin": "persönliche Verbrauchskurve (Temperatur-Bereich)",
     "historyAvg": "persönlicher Gesamtdurchschnitt",
     "vehicleEfficiency": "Fahrzeug-Effizienz (TeslaMate)",
-    "default": "Standardannahme (noch keine Historie)"
+    "default": "Standardannahme (noch keine Historie)",
+    "comparable": "Vergleichbare historische Fahrten",
+    "extended": "Erweiterter historischer Vergleich",
+    "weightedFallback": "Kilometergewichteter historischer Verbrauch"
   },
   "arrivalTone": {
     "comfortable": "Komfortable Reserve",
@@ -171,7 +174,31 @@
     "chargingProfile": "Persönliche Ladekurve",
     "chargingProfileDesc": "{sessions} Ladevorgänge berücksichtigt; {measured} von 20 SoC-Bereichen messwertbasiert. Übrige Bereiche geschätzt.",
     "chargingStrategy": "Ladestrategie",
-    "chargingProfileUnavailable": "Ladehistorie nicht verfügbar – Ersatzkurve verwendet."
+    "chargingProfileUnavailable": "Ladehistorie nicht verfügbar – Ersatzkurve verwendet.",
+    "consumptionModel": "Verbrauchsmodell",
+    "adaptiveModel": "Adaptive persönliche Prognose",
+    "fallbackModel": "Bisheriges Modell – zu wenige Vergleichsfahrten",
+    "comparisonDrives": "Vergleichsfahrten",
+    "comparisonDrivesDesc": "{count} Fahrten · {km} km · {estimated} mit geschätztem Energieverbrauch",
+    "observedConsumption": "Historische Verbrauchsspanne",
+    "observedConsumptionDesc": "{min}–{max} Wh/km",
+    "modelConfidence": "Datenbasis",
+    "confidence": {
+      "limited": "Begrenzt",
+      "medium": "Mittel",
+      "high": "Umfangreich"
+    },
+    "outliers": "Ausgeschlossene Verbrauchsausreißer",
+    "elevationCorrection": "Höhenkorrektur",
+    "elevationModes": {
+      "relative": "Differenz zum historischen Höhenprofil",
+      "conservative": "Konservativer Höhenaufschlag",
+      "unavailable": "Keine Höhenkorrektur verfügbar",
+      "legacy": "Standard-Höhenmodell"
+    },
+    "speedAlreadyIncluded": "Fahrgeschwindigkeit bereits in den Vergleichsfahrten berücksichtigt",
+    "historicalTerrain": "Bereits enthaltener historischer Höheneffekt",
+    "weightedFallbackModel": "Gewichtetes Ersatzmodell mit physikalischer Tempoanpassung"
   },
   "destinationSearch": {
     "placeholder": "Zieladresse suchen…",

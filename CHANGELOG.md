@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.10] - 2026-12-27
+
+### Added
+
+- Adaptive route consumption prediction based on
+  comparable historical drives of the selected vehicle.
+- Comparison by distance, average driving speed and
+  outside temperature.
+- Distance-weighted historical consumption estimates.
+- Robust outlier handling when sufficient data is available.
+- Relative elevation correction using historical
+  elevation profiles.
+- Weighted physics-based fallback for routes without
+  sufficient comparable drives.
+- Transparent display of comparison drives, historical
+  consumption ranges and prediction data quality.
+
+### Changed
+
+- Use adaptive consumption estimates for initial route
+  planning and charging-stop recalculation.
+- Avoid applying speed corrections twice when suitable
+  historical driving data already reflects the expected speed.
+- Improve fallback consumption estimates using weighted
+  historical data and a physics-based speed correction.
+- Distinguish estimated energy values from measured values.
+
+### Preserved
+
+- Existing charging strategies and personal charging curves.
+- Legacy consumption fallback for insufficient vehicle history.
+- Original driving and charging records.
+- Existing database schema and synchronization behavior.
+- German and English user interfaces.
+
+### Validation
+
+- Added regression tests for historical consumption,
+  adaptive prediction and weighted fallback behavior.
+- Validated predictions using historical drives.
+- Verified route planning in an isolated local test environment.
+- Predictions remain experimental and require an
+  appropriate battery reserve.
+
 ## [0.9.9] - 2026-12-26
 
 ### Added

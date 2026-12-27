@@ -23,6 +23,8 @@ export interface InsightDrive {
   durationSeconds: number | null;
   avgConsumptionWhKm: number;
   energyIsEstimated: boolean;
+  ascentM?: number | null;
+  descentM?: number | null;
   /** outside_temp_avg mit Fallback auf weather_temp_c. */
   tempC: number | null;
   /** Effektives Durchschnittstempo in km/h (distance/duration*3.6), null falls Dauer fehlt/0. */
@@ -87,6 +89,8 @@ export async function getInsightsData(vehicleId: number): Promise<InsightsData> 
       durationSeconds: drives.durationSeconds,
       avgConsumptionWhKm: drives.avgConsumptionWhKm,
       energyIsEstimated: drives.energyIsEstimated,
+      ascentM: drives.ascentM,
+      descentM: drives.descentM,
       outsideTempAvg: drives.outsideTempAvg,
       weatherTempC: drives.weatherTempC,
     })
@@ -114,6 +118,8 @@ export async function getInsightsData(vehicleId: number): Promise<InsightsData> 
       durationSeconds: r.durationSeconds,
       avgConsumptionWhKm: r.avgConsumptionWhKm!,
       energyIsEstimated: r.energyIsEstimated,
+      ascentM: r.ascentM,
+      descentM: r.descentM,
       tempC: r.outsideTempAvg ?? r.weatherTempC,
       avgSpeedKmh,
       monthKey: monthKeyInAppTz(r.startTime),

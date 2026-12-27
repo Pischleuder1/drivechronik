@@ -35,6 +35,9 @@ const CURRENT_VALUE = "current";
 
 /** Mappt den fachlichen baseSource-Wert auf den camelCase-Key in messages/planner.json#baseSource. */
 const BASE_SOURCE_KEYS: Record<PlanResult["baseSource"], string> = {
+  comparable: "comparable",
+  "weighted-fallback": "weightedFallback",
+  extended: "extended",
   "temp-bin": "tempBin",
   "history-avg": "historyAvg",
   "vehicle-efficiency": "vehicleEfficiency",
@@ -1420,6 +1423,7 @@ function Metric({
 function Assumptions({ plan }: { plan: PlanResult }) {
   const t = useTranslations("planner");
   const baseLabel = t(`baseSource.${BASE_SOURCE_KEYS[plan.baseSource]}`);
+  const historical = plan.historicalConsumption;
   const baseTempHint =
     plan.tempBinCenterC != null
       ? t("assumptions.tempBinHint", {
@@ -1442,6 +1446,57 @@ function Assumptions({ plan }: { plan: PlanResult }) {
           })}
         />
         <Row
+          term={t("assumptions.consumptionModel")}
+          desc={t(
+            historical
+              ? "assumptions.adaptiveModel"
+              : plan.fallbackModel === "weighted-physics"
+                ? "assumptions.weightedFallbackModel"
+                : "assumptions.fallbackModel"
+          )}
+        />
+
+        {historical && (
+          <>
+            <Row
+              term={t("assumptions.comparisonDrives")}
+              desc={t("assumptions.comparisonDrivesDesc", {
+                count: historical.sampleCount,
+                km: Math.round(historical.totalDistanceKm),
+                estimated: historical.estimatedSampleCount,
+              })}
+            />
+            <Row
+              term={t("assumptions.observedConsumption")}
+              desc={t("assumptions.observedConsumptionDesc", {
+                min: Math.round(historical.observedMinWhPerKm),
+                max: Math.round(historical.observedMaxWhPerKm),
+              })}
+            />
+            <Row
+              term={t("assumptions.modelConfidence")}
+              desc={t(
+                `assumptions.confidence.${historical.confidence}`
+              )}
+            />
+
+            {historical.excludedOutlierCount > 0 && (
+              <Row
+                term={t("assumptions.outliers")}
+                desc={String(historical.excludedOutlierCount)}
+              />
+            )}
+
+            <Row
+              term={t("assumptions.elevationCorrection")}
+              desc={t(
+                `assumptions.elevationModes.${plan.elevationMode}`
+              )}
+            />
+          </>
+        )}
+
+        <Row
           term={t("assumptions.temperature")}
           desc={t("assumptions.temperatureDesc", {
             tempC: Math.round(plan.tempC),
@@ -1460,11 +1515,15 @@ function Assumptions({ plan }: { plan: PlanResult }) {
         />
         <Row
           term={t("assumptions.speedAdjustment")}
-          desc={t("assumptions.speedAdjustmentDesc", {
-            planned: Math.round(plan.avgSpeedKmh),
-            reference: Math.round(plan.referenceSpeedKmh),
-            factor: plan.breakdown.speedFactor.toFixed(2),
-          })}
+          desc={
+            historical
+              ? t("assumptions.speedAlreadyIncluded")
+              : t("assumptions.speedAdjustmentDesc", {
+                  planned: Math.round(plan.avgSpeedKmh),
+                  reference: Math.round(plan.referenceSpeedKmh),
+                  factor: plan.breakdown.speedFactor.toFixed(2),
+                })
+          }
         />
         <Row
           term={t("assumptions.capacity")}
@@ -1533,6 +1592,14 @@ function Assumptions({ plan }: { plan: PlanResult }) {
             term={t("assumptions.descentRegen")}
             desc={formatSignedKwh(plan.breakdown.descentCreditKwh)}
           />
+          {historical && plan.elevationMode === "relative" && (
+            <Row
+              term={t("assumptions.historicalTerrain")}
+              desc={formatSignedKwh(
+                plan.historicalElevationAdjustmentKwh
+              )}
+            />
+          )}
           <Row
             term={t("assumptions.total")}
             desc={`${plan.energyKwh.toFixed(1)} kWh`}

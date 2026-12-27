@@ -3,7 +3,10 @@ import { eq } from "drizzle-orm";
 import { places, vehicleStatus, vehicles } from "@drivechronik/db";
 import { DEFAULT_REFERENCE_SPEED_KMH, binByNumeric } from "@drivechronik/core";
 import { db } from "./db";
-import { getInsightsData } from "./insights";
+import {
+  getInsightsData,
+  type InsightDrive,
+} from "./insights";
 
 /**
  * Datenzugriffs-Schicht für den Routenplaner-MVP („Reichweiten-Check"). Lädt
@@ -88,8 +91,10 @@ async function loadVehicleEfficiencyWhPerKm(
 export async function resolveBaseConsumption(
   vehicleId: number,
   tempC: number,
+  history?: readonly InsightDrive[],
 ): Promise<BaseConsumptionResult> {
-  const { drives } = await getInsightsData(vehicleId);
+  const drives = history ??
+    (await getInsightsData(vehicleId)).drives;
 
   // Gesamt-Durchschnitte über alle auswertbaren Fahrten.
   let consSum = 0;

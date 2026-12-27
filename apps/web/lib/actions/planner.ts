@@ -6,11 +6,14 @@ import { z } from "zod";
 import { getTranslations } from "next-intl/server";
 import {
   downsample,
-  predictConsumption,
+  predictAdaptiveConsumption,
+  type HistoricalConsumptionResult,
+  type ElevationAdjustmentMode,
   summarizeElevation,
   type ConsumptionBreakdown,
 } from "@drivechronik/core";
 import { validateSession } from "../auth/session";
+import { getInsightsData } from "../insights";
 import { getOsrmUrl } from "../config";
 import { findChargingSitesAlongRoute } from "../charging/providers";
 import {
@@ -107,7 +110,12 @@ export interface PlanResult {
   elevationOk: boolean;
 
   baseWhPerKm: number;
-  baseSource: BaseConsumptionSource;
+  baseSource: BaseConsumptionSource |
+    "comparable" | "extended" | "weighted-fallback";
+  historicalConsumption: HistoricalConsumptionResult | null;
+  fallbackModel: "weighted-physics" | "legacy" | null;
+  elevationMode: ElevationAdjustmentMode;
+  historicalElevationAdjustmentKwh: number;
   referenceSpeedKmh: number;
   tempBinCenterC: number | null;
   historyDriveCount: number;
@@ -479,10 +487,17 @@ export async function planRoute(
     : { ascentM: 0, descentM: 0 };
 
   // 3) Persönlicher Basisverbrauch aus der Historie (Fallback-Kette in lib/planner).
-  const base = await resolveBaseConsumption(vehicleId, tempC);
+  const history =
+    (await getInsightsData(vehicleId)).drives;
+
+  const base = await resolveBaseConsumption(
+    vehicleId,
+    tempC,
+    history,
+  );
 
   // 4) Reines Verbrauchsmodell.
-  const prediction = predictConsumption({
+  const prediction = predictAdaptiveConsumption({
     distanceKm: drivingDistanceKm,
     avgSpeedKmh,
     tempC,
@@ -490,6 +505,8 @@ export async function planRoute(
     descentM,
     baseWhPerKm: base.baseWhPerKm,
     referenceSpeedKmh: base.referenceSpeedKmh,
+    history,
+    elevationAvailable: elevationOk,
   });
 
   // Karten-Geometrie ausdünnen und auf [lat, lon] drehen.
@@ -551,7 +568,7 @@ export async function planRoute(
   if (startSoc < 10) {
     const consumptionWhPerKm = Math.max(
       finalPrediction.whPerKm,
-      base.baseWhPerKm,
+      finalPrediction.baseWhPerKm,
     );
 
     const availableRangeKm =
@@ -728,7 +745,7 @@ export async function planRoute(
       initialChargingRoute.drivingDistanceM / 1000 *
       Math.max(
         finalPrediction.whPerKm,
-        base.baseWhPerKm,
+        finalPrediction.baseWhPerKm,
       ) / 1000;
 
     const initialSelection = chooseOptimizedPlan(
@@ -896,7 +913,7 @@ export async function planRoute(
     finalAscentM = finalElevationSummary.ascentM;
     finalDescentM = finalElevationSummary.descentM;
 
-    finalPrediction = predictConsumption({
+    finalPrediction = predictAdaptiveConsumption({
       distanceKm: finalDrivingDistanceKm,
       avgSpeedKmh: finalAvgSpeedKmh,
       tempC,
@@ -904,6 +921,8 @@ export async function planRoute(
       descentM: finalDescentM,
       baseWhPerKm: base.baseWhPerKm,
       referenceSpeedKmh: base.referenceSpeedKmh,
+      history,
+      elevationAvailable: finalElevationOk,
     });
 
     routedGeometry = downsample(
@@ -1129,10 +1148,24 @@ export async function planRoute(
       ascentM: finalAscentM,
       descentM: finalDescentM,
       elevationOk: finalElevationOk,
-      baseWhPerKm: base.baseWhPerKm,
-      baseSource: base.source,
-      referenceSpeedKmh: base.referenceSpeedKmh,
-      tempBinCenterC: base.tempBinCenterC,
+      baseWhPerKm: finalPrediction.baseWhPerKm,
+      baseSource:
+        finalPrediction.historical?.source ??
+        (finalPrediction.fallbackModel === "weighted-physics"
+          ? "weighted-fallback"
+          : base.source),
+      referenceSpeedKmh:
+        finalPrediction.breakdown.referenceSpeedKmh,
+      tempBinCenterC:
+        finalPrediction.historical ||
+        finalPrediction.fallbackModel === "weighted-physics"
+          ? null
+          : base.tempBinCenterC,
+      historicalConsumption: finalPrediction.historical,
+      fallbackModel: finalPrediction.fallbackModel,
+      elevationMode: finalPrediction.elevationMode,
+      historicalElevationAdjustmentKwh:
+        finalPrediction.historicalElevationAdjustmentKwh,
       historyDriveCount: base.historyDriveCount,
       tempC,
       startSoc,

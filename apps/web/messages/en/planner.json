@@ -6,7 +6,10 @@
     "tempBin": "personal consumption curve (temperature range)",
     "historyAvg": "personal overall average",
     "vehicleEfficiency": "vehicle efficiency (TeslaMate)",
-    "default": "default assumption (no history yet)"
+    "default": "default assumption (no history yet)",
+    "comparable": "Comparable historical drives",
+    "extended": "Extended historical comparison",
+    "weightedFallback": "Distance-weighted historical consumption"
   },
   "arrivalTone": {
     "comfortable": "Comfortable reserve",
@@ -171,7 +174,31 @@
     "chargingProfile": "Personal charging curve",
     "chargingProfileDesc": "{sessions} sessions considered; {measured} of 20 SoC bands based on measurements. Remaining bands estimated.",
     "chargingStrategy": "Charging strategy",
-    "chargingProfileUnavailable": "Charging history unavailable – fallback curve used."
+    "chargingProfileUnavailable": "Charging history unavailable – fallback curve used.",
+    "consumptionModel": "Consumption model",
+    "adaptiveModel": "Adaptive personal prediction",
+    "fallbackModel": "Legacy model – insufficient comparable drives",
+    "comparisonDrives": "Comparable drives",
+    "comparisonDrivesDesc": "{count} drives · {km} km · {estimated} with estimated energy consumption",
+    "observedConsumption": "Historical consumption range",
+    "observedConsumptionDesc": "{min}–{max} Wh/km",
+    "modelConfidence": "Data availability",
+    "confidence": {
+      "limited": "Limited",
+      "medium": "Medium",
+      "high": "Extensive"
+    },
+    "outliers": "Excluded consumption outliers",
+    "elevationCorrection": "Elevation correction",
+    "elevationModes": {
+      "relative": "Difference from historical elevation",
+      "conservative": "Conservative elevation allowance",
+      "unavailable": "No elevation correction available",
+      "legacy": "Standard elevation model"
+    },
+    "speedAlreadyIncluded": "Driving speed is already included in the comparable drives",
+    "historicalTerrain": "Historical elevation already included",
+    "weightedFallbackModel": "Weighted fallback with physical speed adjustment"
   },
   "destinationSearch": {
     "placeholder": "Search destination address…",

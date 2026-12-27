@@ -13,7 +13,9 @@
     "noTrackDataDrive": "No track data available for this drive",
     "noTrackDataJourney": "No track data available for this journey",
     "noVehicle": "No vehicle available",
-    "invalidYear": "Invalid year (expected: YYYY)"
+    "invalidYear": "Invalid year (expected: YYYY)",
+    "pdfExportTooLarge": "Stored PDF invoices exceed the ZIP export limit of 128 MB. Please use a full database backup.",
+    "pdfExportIntegrity": "A PDF invoice has an invalid checksum or file size. The export was aborted."
   },
   "journeyTypes": {
     "vacation": "Vacation",

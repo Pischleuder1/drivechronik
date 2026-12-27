@@ -15,15 +15,22 @@ function shiftMonth(month: string, delta: number): string {
 export function ChargeMonthFilters({
   month,
   compact = false,
+  invoiceFilter = "all",
 }: {
   month: string;
   compact?: boolean;
+  invoiceFilter?: string;
 }) {
   const router = useRouter();
   const t = useTranslations("charges");
 
   function goTo(nextMonth: string) {
-    router.push(`/charges?month=${nextMonth}`);
+    const params = new URLSearchParams({
+      month: nextMonth,
+      invoice: invoiceFilter,
+    });
+
+    router.push(`/charges?${params}`);
   }
 
   return (

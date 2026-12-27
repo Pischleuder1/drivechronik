@@ -41,6 +41,11 @@ ENV NODE_ENV=production
 ENV PORT=3000
 WORKDIR /app
 
+# Local PDF extraction for Tesla charging invoices.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends poppler-utils \
+ && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system --gid 1001 drivechronik \
  && useradd --system --uid 1001 --gid drivechronik drivechronik
 

@@ -1,6 +1,6 @@
 # DriveChronik
 
-**Aktuelle Version: v0.9.10**
+**Aktuelle Version: v0.9.11**
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)](LICENSE)
 
@@ -172,9 +172,11 @@ DriveChronik illustration, not the configuration of the actual Tesla.
 - **TeslaFi-Import** — CSV-Import mit Dry Run, expliziter Zeitzone und metrischer/imperialer Einheitenauswahl; erkennt Fahrten und Ladevorgänge, schützt vorhandene Zeiträume vor Überschneidungen und unterstützt einen sicheren Rollback
 - **Tessie-Import** — rekonstruiert Fahrten und Ladevorgänge aus einem Tessie-Rohdaten-Export; vorhandene TeslaMate-Zeiträume werden geschützt
 - **Tesla-Ladehistorie** — CSV-Import mit Vorschau, automatischer Zuordnung zu vorhandenen Ladevorgängen und dublettensicheren Aktualisierungen
+- **Tesla-Supercharger-Rechnungen** — PDF-Import direkt beim Ladevorgang oder als Sammelimport unter Einstellungen → Datenimport. Automatische Zuordnung anhand von Fahrzeug, Datum, Standort und Energiemenge. Teilabrechnungen, etwa durch Freikilometer, werden erkannt und müssen bestätigt werden. Die Originalrechnungen bleiben lokal gespeichert und können angezeigt sowie heruntergeladen werden.
+- **Rechnungsübersicht beim Laden** — Filter für Supercharger-Ladevorgänge sowie vorhandene und fehlende PDF-Rechnungen. Bestehende CSV-Rechnungsdaten bleiben erhalten.
 - **TRONITY-Ladeimport** — XLSX-Import mit Fahrzeugauswahl und Vorschau; vorhandene TeslaMate-/Tessie-Ladungen werden erkannt und sicher ergänzt, während manuelle Kosten, Notizen und gelockte Orte geschützt bleiben
 - **Import-Historie & sicherer Rollback** — protokollierte TeslaFi-, TRONITY- und Tesla-Ladehistorienimporte können vor dem Zurücksetzen geprüft und anschließend gezielt rückgängig gemacht werden. Spätere manuelle Änderungen werden erkannt und bleiben geschützt; vollständige und teilweise Rollbacks werden nachvollziehbar protokolliert.
-- **Vollständiger Datenexport** — portables ZIP-Archiv aller fachlichen DriveChronik-Daten als JSON und CSV. Ein Manifest dokumentiert Tabellenstruktur, Datensatzanzahlen und SHA-256-Prüfsummen. Passwort-Hashes, Sessions, Secrets, technische Synchronisationszustände und temporäre Import-Jobs werden bewusst nicht exportiert.
+- **Vollständiger Datenexport** — portables ZIP-Archiv aller fachlichen DriveChronik-Daten als JSON und CSV. Ein Manifest dokumentiert Tabellenstruktur, Datensatzanzahlen und SHA-256-Prüfsummen. Das Exportformat 2 enthält zusätzlich Tesla-PDF-Originalrechnungen und deren Metadaten. Die PDF-Dateien werden mit SHA-256-Prüfsummen auf Integrität geprüft. Passwort-Hashes, Sessions, Secrets, technische Synchronisationszustände und temporäre Import-Jobs werden bewusst nicht exportiert.
 - **Energie ehrlich** — echte Zählerwerte wo verfügbar, sonst gekennzeichnete Schätzung; Effizienz-Fallback in den Settings, bis TeslaMate den Fahrzeugwert gelernt hat
 
 ## Hinweis zu Fahrtenbuch und Abrechnung
@@ -496,7 +498,7 @@ Vor dem Import zeigt DriveChronik eine Vorschau mit zugeordneten, neuen, zu erg�
 
 Ausgeführte TeslaFi-, TRONITY- und Tesla-Ladehistorienimporte werden unter **Einstellungen → Datenimport** in einer Import-Historie angezeigt. Vor einem Rollback prüft DriveChronik, welche Änderungen sicher zurückgenommen werden können. Nachträglich manuell geänderte Felder werden geschützt und als Konflikt ausgewiesen; bei TRONITY werden zusätzlich abhängige Ladepunkte, Tags und Tesla-Ladeverknüpfungen berücksichtigt. Ein Rollback kann deshalb vollständig oder teilweise erfolgen; das Ergebnis wird zusätzlich in der manipulationserschwerenden Audit-Kette protokolliert.
 
-Die Rückgängig-Funktion gilt derzeit für TeslaFi-, TRONITY- und Tesla-Ladehistorienimporte. Tessie-Importe werden noch nicht über diese Funktion zurückgesetzt.
+Die Rückgängig-Funktion gilt derzeit für TeslaFi-, TRONITY- und Tesla-Ladehistorienimporte sowie Tesla-PDF-Rechnungsimporte. Bei PDF-Rechnungen werden die ursprünglichen Ladekosten wiederhergestellt und das gespeicherte PDF entfernt, sofern keine Konflikte vorliegen. Tessie-Importe werden noch nicht über diese Funktion zurückgesetzt.
 
 Tatsächliche TRONITY-Kosten dürfen automatische Kostenschätzungen ersetzen. Manuelle Kosten, vorhandene Notizen und gelockte Ortszuordnungen bleiben geschützt. Mehrdeutige Treffer werden nicht automatisch verändert.
 

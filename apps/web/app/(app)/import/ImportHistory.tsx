@@ -127,6 +127,8 @@ export function ImportHistory({
         return t(
           "history.source.tronity",
         );
+      case "tesla_pdf_invoice":
+        return t("history.source.teslaPdfInvoice");
       case "tesla_charging":
         return t(
           "history.source.teslaCharging",
@@ -314,7 +316,8 @@ export function ImportHistory({
       run.source !== "tronity" &&
       run.source !==
         "tesla_charging" &&
-      run.source !== "teslafi"
+      run.source !== "teslafi" &&
+      run.source !== "tesla_pdf_invoice"
     ) {
       return false;
     }
@@ -325,6 +328,10 @@ export function ImportHistory({
         "rollback_partial"
     ) {
       return false;
+    }
+
+    if (run.source === "tesla_pdf_invoice") {
+      return true;
     }
 
     const summary =
@@ -685,6 +692,12 @@ export function ImportHistory({
                             "history.previewTitle",
                           )}
                         </p>
+
+                        {run.source === "tesla_pdf_invoice" && (
+                          <p className="mt-2 text-sm text-amber-900 dark:text-amber-200">
+                            {t("history.pdfRollbackNotice")}
+                          </p>
+                        )}
 
                         <div className="mt-2 space-y-1 text-sm text-amber-900 dark:text-amber-200">
                           {preview.data

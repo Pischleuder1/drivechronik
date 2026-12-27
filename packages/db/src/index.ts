@@ -6,3 +6,5 @@ export * from "./importRollback.js";
 export * from "./importRollbackExecutor.js";
 
 export { ImportRollbackError } from "./importRollbackExecutor.js";
+
+export * from "./chargeCostGuard.js";

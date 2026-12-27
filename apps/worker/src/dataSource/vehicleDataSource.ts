@@ -52,6 +52,7 @@ export interface SourceChargingProcess {
   max_power_kw: number | null;
   avg_power_kw: number | null;
   is_dc: boolean | null;
+  charger_brand?: string | null;
   outside_temp_avg: number | null;
 }
 

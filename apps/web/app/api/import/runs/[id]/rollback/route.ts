@@ -54,6 +54,11 @@ async function rollbackError(
           { error: t("history.errors.running") },
           { status: 409 },
         );
+      case "invoice_conflict":
+        return NextResponse.json(
+          { error: t("history.errors.invoiceConflict") },
+          { status: 409 },
+        );
       case "already_rolled_back":
         return NextResponse.json(
           { error: t("history.errors.alreadyRolledBack") },

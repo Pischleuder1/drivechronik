@@ -78,7 +78,8 @@
       "selectFile": "Please select a Tesla CSV file.",
       "fileTooLarge": "The Tesla CSV is larger than 5 MB.",
       "tooManyRows": "The Tesla CSV contains more than {max} records.",
-      "recordCreateFailed": "The Tesla charging record could not be created."
+      "recordCreateFailed": "The Tesla charging record could not be created.",
+      "pdfConflict": "CSV row {row}: The invoice data conflicts with a stored PDF invoice. The CSV import was blocked to protect existing data."
     }
   },
   "tronityCharging": {
@@ -151,7 +152,8 @@
       "tronity": "TRONITY charging",
       "teslaCharging": "Tesla Supercharger",
       "tessie": "Tessie",
-      "teslafi": "TeslaFi"
+      "teslafi": "TeslaFi",
+      "teslaPdfInvoice": "Tesla PDF charging invoice"
     },
     "status": {
       "running": "Running",
@@ -188,8 +190,10 @@
       "confirmationRequired": "The rollback must be explicitly confirmed.",
       "notFound": "The import was not found.",
       "running": "A running import cannot be rolled back.",
-      "alreadyRolledBack": "This import has already been completely rolled back."
-    }
+      "alreadyRolledBack": "This import has already been completely rolled back.",
+      "invoiceConflict": "The invoice or its charging costs have changed. The entire rollback was blocked to protect these data."
+    },
+    "pdfRollbackNotice": "Undoing this import also removes the stored original PDF. The charging session is preserved."
   },
   "apiErrors": {
     "notAuthenticated": "Not signed in."

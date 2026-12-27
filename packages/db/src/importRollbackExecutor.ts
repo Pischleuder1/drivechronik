@@ -18,6 +18,7 @@ import {
   importRuns,
   journeyItems,
   teslaChargingRecords,
+  teslaPdfInvoices,
 } from "./schema.js";
 
 import {
@@ -25,6 +26,7 @@ import {
   finishImportRollback,
   importJsonEqual,
   planUpdateRollback,
+  planTeslaInvoiceCostRollback,
   toImportJson,
   type ImportDb,
   type ImportSnapshot,
@@ -492,6 +494,21 @@ async function chargeSessionBlockers(
     blockers.push("tesla_records");
   }
 
+  const pdfInvoices = await db
+    .select({ id: teslaPdfInvoices.id })
+    .from(teslaPdfInvoices)
+    .where(
+      eq(
+        teslaPdfInvoices.chargeSessionId,
+        chargeSessionId,
+      ),
+    )
+    .limit(1);
+
+  if (pdfInvoices.length > 0) {
+    blockers.push("tesla_pdf_invoices");
+  }
+
   return blockers;
 }
 
@@ -499,6 +516,7 @@ async function evaluateChargeSessionChange(
   db: ImportDb,
   change: StoredImportChange,
   lockRow = false,
+  atomicInvoiceCost = false,
 ): Promise<ImportRollbackDetail> {
   const base = {
     changeId: change.id,
@@ -524,8 +542,11 @@ async function evaluateChargeSessionChange(
   }
 
   if (
-    change.action !== "insert" &&
-    change.action !== "update"
+    (atomicInvoiceCost && change.action !== "update") ||
+    (
+      change.action !== "insert" &&
+      change.action !== "update"
+    )
   ) {
     return {
       ...base,
@@ -655,13 +676,35 @@ async function evaluateChargeSessionChange(
     };
   }
 
+  if (
+    !atomicInvoiceCost &&
+    current.costSource === "tesla_invoice" &&
+    typeof change.after === "object" &&
+    change.after != null &&
+    !Array.isArray(change.after) &&
+    ["cost", "currency", "costSource"].some(
+      (field) => field in (change.after as object),
+    )
+  ) {
+    return {
+      ...base,
+      outcome: "conflict",
+      conflicts: ["protected_invoice_cost"],
+    };
+  }
+
   try {
-    const plan =
-      planUpdateRollback(
-        change.before,
-        change.after,
-        current,
-      );
+    const plan = atomicInvoiceCost
+      ? planTeslaInvoiceCostRollback(
+          change.before,
+          change.after,
+          current,
+        )
+      : planUpdateRollback(
+          change.before,
+          change.after,
+          current,
+        );
 
     const restoreFields =
       Object.keys(plan.restore);
@@ -999,11 +1042,120 @@ async function evaluateTeslaChargingRecordChange(
   }
 }
 
-async function evaluateChange(
+async function evaluateTeslaPdfInvoiceChange(
   db: ImportDb,
   change: StoredImportChange,
   lockRow = false,
 ): Promise<ImportRollbackDetail> {
+  const base = {
+    changeId: change.id,
+    entityType: change.entityType,
+    entityId: change.entityId,
+    action: change.action,
+    restoreFields: [] as string[],
+    alreadyRestoredFields: [] as string[],
+  };
+
+  if (change.action !== "insert") {
+    return {
+      ...base,
+      outcome: "conflict",
+      conflicts: ["unsupported_action"],
+    };
+  }
+
+  if (lockRow) {
+    await db.execute(sql`
+      select id
+      from tesla_pdf_invoices
+      where id = ${change.entityId}
+      for update
+    `);
+  }
+
+  const rows = await db
+    .select({
+      chargeSessionId:
+        teslaPdfInvoices.chargeSessionId,
+      importRunId:
+        teslaPdfInvoices.importRunId,
+      issuer:
+        teslaPdfInvoices.issuer,
+      invoiceNumber:
+        teslaPdfInvoices.invoiceNumber,
+      pdfSha256:
+        teslaPdfInvoices.pdfSha256,
+      costApplied:
+        teslaPdfInvoices.costApplied,
+    })
+    .from(teslaPdfInvoices)
+    .where(
+      eq(
+        teslaPdfInvoices.id,
+        change.entityId,
+      ),
+    )
+    .limit(1);
+
+  const current = rows[0];
+
+  if (!current) {
+    return {
+      ...base,
+      outcome: "already_deleted",
+      conflicts: [],
+    };
+  }
+
+  try {
+    const after = change.after;
+
+    if (
+      !after ||
+      typeof after !== "object" ||
+      Array.isArray(after) ||
+      Object.keys(current).some(
+        (key) => !(key in after),
+      ) ||
+      current.importRunId !== change.importRunId ||
+      !canRollbackInsert(after, current)
+    ) {
+      return {
+        ...base,
+        outcome: "conflict",
+        conflicts: ["invoice_changed"],
+      };
+    }
+  } catch {
+    return {
+      ...base,
+      outcome: "conflict",
+      conflicts: ["invalid_after_snapshot"],
+    };
+  }
+
+  return {
+    ...base,
+    outcome: "delete",
+    conflicts: [],
+  };
+}
+
+async function evaluateChange(
+  db: ImportDb,
+  change: StoredImportChange,
+  lockRow = false,
+  atomicInvoiceCost = false,
+): Promise<ImportRollbackDetail> {
+  if (
+    change.entityType === "tesla_pdf_invoice"
+  ) {
+    return evaluateTeslaPdfInvoiceChange(
+      db,
+      change,
+      lockRow,
+    );
+  }
   if (
     change.entityType === "drive"
   ) {
@@ -1029,6 +1181,7 @@ async function evaluateChange(
     db,
     change,
     lockRow,
+    atomicInvoiceCost,
   );
 }
 
@@ -1094,8 +1247,31 @@ async function buildPreview(
         db,
         change,
         lockRows,
+        run.source === "tesla_pdf_invoice",
       ),
     );
+  }
+
+  // PDF und Kosten nur gemeinsam zuruecksetzen.
+  if (
+    run.source === "tesla_pdf_invoice" &&
+    details.some(
+      (item) => item.conflicts.length > 0,
+    )
+  ) {
+    for (const item of details) {
+      if (
+        item.outcome === "delete" ||
+        item.outcome === "restore"
+      ) {
+        item.outcome = "conflict";
+        item.conflicts.push(
+          "invoice_rollback_conflict",
+        );
+        item.restoreFields = [];
+        delete item.restore;
+      }
+    }
   }
 
   return {
@@ -1133,7 +1309,8 @@ async function buildPreview(
 export type ImportRollbackErrorCode =
   | "not_found"
   | "running"
-  | "already_rolled_back";
+  | "already_rolled_back"
+  | "invoice_conflict";
 
 export class ImportRollbackError extends Error {
   constructor(
@@ -1166,6 +1343,10 @@ export async function rollbackImportRun(
 ): Promise<ImportRollbackResult> {
   return db.transaction(
     async (tx) => {
+      await tx.execute(sql`
+        select pg_advisory_xact_lock(441726382)
+      `);
+
       /*
        * Nur ein Rollback darf denselben Import-Lauf
        * gleichzeitig bearbeiten.
@@ -1191,11 +1372,42 @@ export async function rollbackImportRun(
           true,
         );
 
+      if (
+        preview.source === "tesla_pdf_invoice" &&
+        preview.conflicts > 0
+      ) {
+        throw new ImportRollbackError(
+          "invoice_conflict",
+          "Rechnung oder Ladekosten wurden nachträglich geändert.",
+        );
+      }
+
       let deleted = 0;
       let restored = 0;
 
       for (const detail of preview.details) {
         if (detail.outcome === "delete") {
+          if (
+            detail.entityType === "tesla_pdf_invoice"
+          ) {
+            const rows = await tx
+              .delete(teslaPdfInvoices)
+              .where(
+                eq(
+                  teslaPdfInvoices.id,
+                  detail.entityId,
+                ),
+              )
+              .returning({
+                id: teslaPdfInvoices.id,
+              });
+
+            if (rows.length > 0) {
+              deleted++;
+            }
+
+            continue;
+          }
           if (
             detail.entityType === "drive"
           ) {

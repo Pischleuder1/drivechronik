@@ -1,5 +1,10 @@
 import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
-import { chargeSessions, places, type Db } from "@drivechronik/db";
+import {
+  chargeSessions,
+  places,
+  autoChargeCostWriteGuard,
+  type Db,
+} from "@drivechronik/db";
 import { computeAutoChargeCost } from "@drivechronik/core";
 
 export interface ChargeCostsResult {
@@ -35,11 +40,18 @@ export async function applyAutoChargeCosts(
     );
 
   for (const row of staleAutoSessions) {
-    await db
+    const changed = await db
       .update(chargeSessions)
       .set({ cost: null, currency: null, costSource: null, updatedAt: new Date() })
-      .where(eq(chargeSessions.id, row.id));
-    updated++;
+      .where(
+        and(
+          eq(chargeSessions.id, row.id),
+          autoChargeCostWriteGuard(false),
+        ),
+      )
+      .returning({ id: chargeSessions.id });
+
+    updated += changed.length;
   }
 
   const candidates = await db
@@ -77,11 +89,18 @@ export async function applyAutoChargeCosts(
       continue; // idempotent — bereits aktuell
     }
 
-    await db
+    const changed = await db
       .update(chargeSessions)
       .set({ cost: newCost, currency: newCurrency, costSource: "auto", updatedAt: new Date() })
-      .where(eq(chargeSessions.id, row.id));
-    updated++;
+      .where(
+        and(
+          eq(chargeSessions.id, row.id),
+          autoChargeCostWriteGuard(true),
+        ),
+      )
+      .returning({ id: chargeSessions.id });
+
+    updated += changed.length;
   }
 
   return { updated };

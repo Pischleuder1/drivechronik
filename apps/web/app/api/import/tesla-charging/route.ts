@@ -27,6 +27,11 @@ import {
   type TeslaChargingCsvRow,
 } from "../../../../lib/teslaChargingCsv";
 
+import {
+  reconcileTeslaCsvPdf,
+  TeslaCsvPdfConflictError,
+} from "../../../../lib/teslaInvoiceCsvLookup";
+
 export const dynamic = "force-dynamic";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -441,7 +446,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const matches = rows.map((row) => {
+    const baseMatches = rows.map((row) => {
       const vehicleId = vehicleByVin.get(
         normalizeVin(row.vin) ?? "",
       );
@@ -460,6 +465,13 @@ export async function POST(request: Request) {
         candidatesByVehicle.get(vehicleId) ?? [],
       );
     });
+
+    let matches = await reconcileTeslaCsvPdf(
+      db,
+      rows,
+      baseMatches,
+      vehicleByVin,
+    );
 
     const hashes = rows.map(
       (row) => row.sourceHash,
@@ -574,6 +586,30 @@ export async function POST(request: Request) {
               441726382
             )
           `);
+
+          matches = await reconcileTeslaCsvPdf(
+            tx,
+            rows,
+            baseMatches,
+            vehicleByVin,
+          );
+
+          summary.matched = matches.filter(
+            (match) => match.status === "matched",
+          ).length;
+
+          summary.ambiguous = matches.filter(
+            (match) => match.status === "ambiguous",
+          ).length;
+
+          summary.unmatched = matches.filter(
+            (match) => match.status === "unmatched",
+          ).length;
+
+          summary.vehicleNotFound = matches.filter(
+            (match) =>
+              match.status === "vehicle_not_found",
+          ).length;
 
           const runId =
             await createImportRun(
@@ -808,6 +844,18 @@ export async function POST(request: Request) {
     });
 
   } catch (error) {
+    if (error instanceof TeslaCsvPdfConflictError) {
+      return NextResponse.json(
+        {
+          error: t(
+            "teslaCharging.errors.pdfConflict",
+            { row: error.rowNumber },
+          ),
+        },
+        { status: 409 },
+      );
+    }
+
     let message = t("teslaCharging.errors.unknown");
 
     if (error instanceof TeslaImportError) {

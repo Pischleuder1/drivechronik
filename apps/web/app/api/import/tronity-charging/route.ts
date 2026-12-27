@@ -6,6 +6,7 @@ import {
   eq,
   gte,
   lte,
+  sql,
 } from "drizzle-orm";
 import {
   chargeSessions,
@@ -512,6 +513,10 @@ export async function POST(request: Request) {
 
     const importRunId = await db.transaction(
       async (tx) => {
+        await tx.execute(sql`
+          select pg_advisory_xact_lock(441726382)
+        `);
+
         const runId = await createImportRun(
           tx,
           {
@@ -547,10 +552,33 @@ export async function POST(request: Request) {
               );
             }
 
+            const currentCosts = await tx
+              .select({
+                cost: chargeSessions.cost,
+                currency: chargeSessions.currency,
+                costSource: chargeSessions.costSource,
+              })
+              .from(chargeSessions)
+              .where(
+                eq(chargeSessions.id, candidate.id),
+              )
+              .for("update");
+
+            if (!currentCosts[0]) {
+              throw new Error(
+                "Ladevorgang nicht mehr vorhanden.",
+              );
+            }
+
+            const currentCandidate = {
+              ...candidate,
+              ...currentCosts[0],
+            };
+
             const patch =
               buildTronityMergePatch(
                 row,
-                candidate,
+                currentCandidate,
               );
 
             if (
@@ -562,7 +590,7 @@ export async function POST(request: Request) {
             }
 
             const candidateValues =
-              candidate as unknown as
+              currentCandidate as unknown as
                 Record<string, unknown>;
 
             const rollbackPatch =

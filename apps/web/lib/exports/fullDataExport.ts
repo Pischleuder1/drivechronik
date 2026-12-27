@@ -7,6 +7,7 @@ import {
   asc,
   getTableColumns,
   inArray,
+  sql,
 } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 
@@ -30,6 +31,7 @@ import {
   softwareUpdates,
   tags,
   teslaChargingRecords,
+  teslaPdfInvoices,
   vehicleMetrics,
   vehicles,
   vehicleStatus,
@@ -37,8 +39,13 @@ import {
 
 import { db } from "../db";
 
+import {
+  assertTeslaPdfExportBudget,
+  prepareTeslaPdfExport,
+} from "./teslaPdfExport";
+
 const EXPORT_FORMAT = "drivechronik-full-data-export";
-const EXPORT_FORMAT_VERSION = 1;
+const EXPORT_FORMAT_VERSION = 2;
 
 const USER_SETTING_KEYS = [
   "business_reimbursement_rate_eur_per_km",
@@ -82,6 +89,7 @@ export interface FullDataExportManifest {
   formatVersion: typeof EXPORT_FORMAT_VERSION;
   createdAt: string;
   tables: Record<string, ExportTableManifest>;
+  documents: ExportFileManifest[];
   excluded: {
     table: string;
     reason: string;
@@ -237,6 +245,7 @@ export async function buildFullDataExport(
     parkSessionRows,
     chargeSessionRows,
     teslaChargingRows,
+    teslaPdfInvoiceRows,
     routePointRows,
     chargePointRows,
     tagRows,
@@ -253,32 +262,53 @@ export async function buildFullDataExport(
     importRunRows,
     importChangeRows,
     settingRows,
-  ] = await Promise.all([
-    db
+  ] = await db.transaction(
+    async (tx) => {
+      const sizeRows = await tx
+        .select({
+          bytes: sql<string>`
+            coalesce(
+              sum(octet_length(${teslaPdfInvoices.pdfContent})),
+              0
+            )::text
+          `,
+        })
+        .from(teslaPdfInvoices);
+
+      assertTeslaPdfExportBudget(
+        Number(sizeRows[0]?.bytes ?? "0"),
+      );
+
+      return Promise.all([
+    tx
       .select()
       .from(vehicles)
       .orderBy(asc(vehicles.id)),
-    db
+    tx
       .select()
       .from(places)
       .orderBy(asc(places.id)),
-    db
+    tx
       .select()
       .from(drives)
       .orderBy(asc(drives.id)),
-    db
+    tx
       .select()
       .from(parkSessions)
       .orderBy(asc(parkSessions.id)),
-    db
+    tx
       .select()
       .from(chargeSessions)
       .orderBy(asc(chargeSessions.id)),
-    db
+    tx
       .select()
       .from(teslaChargingRecords)
       .orderBy(asc(teslaChargingRecords.id)),
-    db
+    tx
+      .select()
+      .from(teslaPdfInvoices)
+      .orderBy(asc(teslaPdfInvoices.id)),
+    tx
       .select()
       .from(routePoints)
       .orderBy(
@@ -286,7 +316,7 @@ export async function buildFullDataExport(
         asc(routePoints.ts),
         asc(routePoints.id),
       ),
-    db
+    tx
       .select()
       .from(chargePoints)
       .orderBy(
@@ -294,18 +324,18 @@ export async function buildFullDataExport(
         asc(chargePoints.ts),
         asc(chargePoints.id),
       ),
-    db
+    tx
       .select()
       .from(tags)
       .orderBy(asc(tags.id)),
-    db
+    tx
       .select()
       .from(driveTags)
       .orderBy(
         asc(driveTags.driveId),
         asc(driveTags.tagId),
       ),
-    db
+    tx
       .select()
       .from(chargeSessionTags)
       .orderBy(
@@ -314,18 +344,18 @@ export async function buildFullDataExport(
         ),
         asc(chargeSessionTags.tagId),
       ),
-    db
+    tx
       .select()
       .from(classificationRules)
       .orderBy(
         asc(classificationRules.priority),
         asc(classificationRules.id),
       ),
-    db
+    tx
       .select()
       .from(vehicleStatus)
       .orderBy(asc(vehicleStatus.vehicleId)),
-    db
+    tx
       .select()
       .from(vehicleMetrics)
       .orderBy(
@@ -333,7 +363,7 @@ export async function buildFullDataExport(
         asc(vehicleMetrics.ts),
         asc(vehicleMetrics.id),
       ),
-    db
+    tx
       .select()
       .from(softwareUpdates)
       .orderBy(
@@ -341,22 +371,22 @@ export async function buildFullDataExport(
         asc(softwareUpdates.startTime),
         asc(softwareUpdates.id),
       ),
-    db
+    tx
       .select()
       .from(journeys)
       .orderBy(asc(journeys.id)),
-    db
+    tx
       .select()
       .from(journeyItems)
       .orderBy(
         asc(journeyItems.journeyId),
         asc(journeyItems.id),
       ),
-    db
+    tx
       .select()
       .from(auditLog)
       .orderBy(asc(auditLog.id)),
-    db
+    tx
       .select()
       .from(monthSeals)
       .orderBy(
@@ -364,15 +394,15 @@ export async function buildFullDataExport(
         asc(monthSeals.month),
         asc(monthSeals.revision),
       ),
-    db
+    tx
       .select()
       .from(importRuns)
       .orderBy(asc(importRuns.id)),
-    db
+    tx
       .select()
       .from(importChanges)
       .orderBy(asc(importChanges.id)),
-    db
+    tx
       .select()
       .from(settings)
       .where(
@@ -382,7 +412,18 @@ export async function buildFullDataExport(
         ),
       )
       .orderBy(asc(settings.key)),
-  ]);
+      ]);
+    },
+    {
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    },
+  );
+
+  const pdfDocuments =
+    teslaPdfInvoiceRows.map(
+      prepareTeslaPdfExport,
+    );
 
   const tables: ExportTable[] = [
     {
@@ -426,6 +467,22 @@ export async function buildFullDataExport(
         getTableColumns(teslaChargingRecords),
       ),
       rows: normalizeRows(teslaChargingRows),
+    },
+    {
+      name: "tesla_pdf_invoices",
+      columns: [
+        ...Object.keys(
+          getTableColumns(teslaPdfInvoices),
+        ).filter(
+          (key) => key !== "pdfContent",
+        ),
+        "pdfPath",
+      ],
+      rows: normalizeRows(
+        pdfDocuments.map(
+          (document) => document.metadata,
+        ),
+      ),
     },
     {
       name: "route_points",
@@ -586,11 +643,20 @@ export async function buildFullDataExport(
     };
   }
 
+  // Originaldateien unveraendert in das ZIP uebernehmen.
+  for (const document of pdfDocuments) {
+    archiveFiles[document.file.path] =
+      document.content;
+  }
+
   const manifest: FullDataExportManifest = {
     format: EXPORT_FORMAT,
     formatVersion: EXPORT_FORMAT_VERSION,
     createdAt: createdAt.toISOString(),
     tables: tableManifest,
+    documents: pdfDocuments.map(
+      (document) => document.file,
+    ),
     excluded: [
       {
         table: "users",
@@ -635,6 +701,10 @@ export async function buildFullDataExport(
         "json/ enthält die vollständigen strukturierten Daten.",
         "csv/ enthält dieselben fachlichen Tabellen in lesbarer Tabellenform.",
         "manifest.json enthält Zeilenzahlen und SHA-256-Prüfsummen.",
+        "documents/tesla-invoices/ enthält unveränderte Original-PDF-Rechnungen.",
+        "Die Zuordnung erfolgt über pdfPath und chargeSessionId.",
+        "Der Export enthält vertrauliche Fahrzeug- und Rechnungsdaten.",
+        "Für eine vollständige Systemwiederherstellung PostgreSQL-Backups verwenden.",
         "",
         "Nicht enthalten sind Passwort-Hashes, Sessions, Secrets,",
         "technische Synchronisationszustände und temporäre Import-Jobs.",

@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
-import { chargeSessions, places, teslaChargingRecords } from "@drivechronik/db";
+import {
+  chargeSessions,
+  places,
+  teslaChargingRecords,
+  teslaPdfInvoices,
+} from "@drivechronik/db";
 import {
   formatDuration,
   formatKwh,
@@ -31,6 +36,13 @@ import { TagManager } from "./TagManager";
 import { AuditLogList } from "../../drives/[id]/AuditLogList";
 import { ChargeChart } from "./ChargeChart";
 import { ChargeMapLoader } from "./ChargeMapLoader";
+import {
+  TeslaInvoiceUpload,
+  TeslaInvoiceDocument,
+} from "../../../../components/TeslaInvoiceUpload";
+import {
+  isTeslaSupercharger,
+} from "../../../../lib/teslaInvoiceMatch";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import { Panel } from "../../../../components/ui/Panel";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
@@ -75,6 +87,32 @@ async function getTeslaChargingRecord(chargeSessionId: number) {
     .from(teslaChargingRecords)
     .where(eq(teslaChargingRecords.chargeSessionId, chargeSessionId))
     .orderBy(desc(teslaChargingRecords.chargeStartTime))
+    .limit(1);
+
+  return rows[0] ?? null;
+}
+
+async function getTeslaPdfInvoice(chargeSessionId: number) {
+  const rows = await db
+    .select({
+      id: teslaPdfInvoices.id,
+      invoiceNumber: teslaPdfInvoices.invoiceNumber,
+      invoiceDate: teslaPdfInvoices.invoiceDate,
+      eventDate: teslaPdfInvoices.eventDate,
+      stationName: teslaPdfInvoices.stationName,
+      billedEnergyKwh: teslaPdfInvoices.billedEnergyKwh,
+      totalNet: teslaPdfInvoices.totalNet,
+      totalVat: teslaPdfInvoices.totalVat,
+      totalGross: teslaPdfInvoices.totalGross,
+      currency: teslaPdfInvoices.currency,
+      matchKind: teslaPdfInvoices.matchKind,
+      costApplied: teslaPdfInvoices.costApplied,
+    })
+    .from(teslaPdfInvoices)
+    .where(eq(
+      teslaPdfInvoices.chargeSessionId,
+      chargeSessionId,
+    ))
     .limit(1);
 
   return rows[0] ?? null;
@@ -179,6 +217,7 @@ export default async function ChargeDetailPage({
     curvePoints,
     costMeta,
     teslaChargingRecord,
+    teslaPdfInvoice,
     vehicles,
     activeVehicleId,
   ] = await Promise.all([
@@ -187,6 +226,7 @@ export default async function ChargeDetailPage({
     getChargeCurve(chargeId),
     getChargeCostMeta(chargeId),
     getTeslaChargingRecord(chargeId),
+    getTeslaPdfInvoice(chargeId),
     getVehicles(),
     getActiveVehicleId(),
   ]);
@@ -347,6 +387,25 @@ export default async function ChargeDetailPage({
         </dl>
       </Card>
 
+      {(
+        teslaPdfInvoice ||
+        (charge.endTime != null &&
+          isTeslaSupercharger(charge))
+      ) && (
+        <Card title={t("detail.pdf.title")}>
+          {teslaPdfInvoice ? (
+            <TeslaInvoiceDocument
+              invoice={teslaPdfInvoice}
+              energyUsedKwh={charge.energyUsedKwh}
+            />
+          ) : (
+            <TeslaInvoiceUpload
+              chargeSessionId={charge.id}
+            />
+          )}
+        </Card>
+      )}
+
       {teslaChargingRecord && (
         <Card title={t("detail.tesla.title")}>
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -445,6 +504,7 @@ export default async function ChargeDetailPage({
 
       <Card title={t("detail.postProcessing.title")}>
         <AnnotationForm
+          key={teslaPdfInvoice?.id ?? "no-pdf"}
           chargeSessionId={charge.id}
           cost={charge.cost}
           currency={charge.currency}

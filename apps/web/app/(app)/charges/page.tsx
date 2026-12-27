@@ -27,6 +27,15 @@ import {
 } from "../../../lib/queries";
 import { getChargingAnalytics } from "../../../lib/chargeAnalytics";
 import { getChargeCurve } from "../../../lib/chargeCurve";
+import {
+  CHARGE_INVOICE_FILTERS,
+  getChargeInvoiceState,
+  matchesChargeInvoiceFilter,
+  parseChargeInvoiceFilter,
+} from "../../../lib/chargeInvoiceFilter";
+import {
+  getChargeInvoiceOverview,
+} from "../../../lib/chargeInvoiceOverview";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { MetricGrid, MetricItem } from "../../../components/ui/MetricGrid";
 import { PageHeader } from "../../../components/ui/PageHeader";
@@ -83,10 +92,16 @@ const CHARGER_BAR: Record<"ac" | "dc", string> = {
 export default async function ChargesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{
+    month?: string;
+    invoice?: string;
+  }>;
 }) {
   const t = await getTranslations("charges");
   const sp = await searchParams;
+
+  const invoiceFilter =
+    parseChargeInvoiceFilter(sp.invoice);
   const month =
     sp.month && isValidMonthParam(sp.month)
       ? sp.month
@@ -105,6 +120,48 @@ export default async function ChargesPage({
     vehicleId != null
       ? await getChargeSessionsInRange(vehicleId, start, end)
       : [];
+
+  const invoiceOverview =
+    vehicleId != null
+      ? await getChargeInvoiceOverview(
+          vehicleId,
+          start,
+          end,
+        )
+      : new Map();
+
+  const sessionsWithInvoice = sessions.map(
+    (session) => {
+      const metadata =
+        invoiceOverview.get(session.id);
+
+      return {
+        session,
+        invoice: getChargeInvoiceState(
+          {
+            ...session,
+            chargerBrand:
+              metadata?.chargerBrand ?? null,
+          },
+          {
+            pdfInvoiceId:
+              metadata?.pdfInvoiceId ?? null,
+            hasCsvInvoice:
+              metadata?.hasCsvInvoice ?? false,
+          },
+        ),
+      };
+    },
+  );
+
+  const visibleSessions =
+    sessionsWithInvoice.filter(
+      ({ invoice }) =>
+        matchesChargeInvoiceFilter(
+          invoice,
+          invoiceFilter,
+        ),
+    );
 
   const totalEnergy = sessions.reduce(
     (sum, s) => sum + (s.energyAddedKwh ?? 0),
@@ -165,7 +222,11 @@ export default async function ChargesPage({
 
         <section className="relative z-10 -mt-8 rounded-[20px] border border-neutral-200 bg-white p-3 shadow-lg shadow-black/10">
           <div className="flex justify-center">
-            <ChargeMonthFilters month={month} compact />
+            <ChargeMonthFilters
+              month={month}
+              invoiceFilter={invoiceFilter}
+              compact
+            />
           </div>
 
           <div className="mt-3 flex items-center justify-center gap-2 border-t border-neutral-100 pt-3">
@@ -243,7 +304,10 @@ export default async function ChargesPage({
       {/* Monat + Aktionen */}
       <section className="mt-4 rounded-2xl border border-neutral-200 bg-white p-3 shadow-sm sm:p-4 dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <ChargeMonthFilters month={month} />
+          <ChargeMonthFilters
+            month={month}
+            invoiceFilter={invoiceFilter}
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -322,21 +386,82 @@ export default async function ChargesPage({
       <section className="mt-6">
         <SectionHeader
           title={t("page.stats.sessions")}
-          count={sessions.length}
+          count={visibleSessions.length}
           tone="sky"
           className="mb-3"
         />
 
+        <nav
+          aria-label={t("invoiceFilter.title")}
+          className="mb-3 flex flex-wrap gap-2"
+        >
+          {CHARGE_INVOICE_FILTERS.map((filter) => {
+            const count = sessionsWithInvoice.filter(
+              ({ invoice }) =>
+                matchesChargeInvoiceFilter(
+                  invoice,
+                  filter,
+                ),
+            ).length;
+
+            return (
+              <Link
+                key={filter}
+                href={`/charges?month=${month}&invoice=${filter}`}
+                aria-current={
+                  invoiceFilter === filter
+                    ? "page"
+                    : undefined
+                }
+                className={
+                  "rounded-lg border px-3 py-2 text-xs font-medium sm:text-sm " +
+                  (
+                    invoiceFilter === filter
+                      ? "border-blue-600 bg-blue-600 text-white"
+                      : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                  )
+                }
+              >
+                {t(`invoiceFilter.${filter}`)}
+                {" "}
+                <span className="tabular-nums">
+                  ({count})
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {invoiceFilter !== "all" && (
+          <p className="mb-3 text-xs text-neutral-500">
+            {t("invoiceFilter.filteredCount", {
+              visible: visibleSessions.length,
+              total: sessions.length,
+            })}
+          </p>
+        )}
+
         <div className="flex flex-col gap-3">
-          {sessions.length === 0 && (
+          {visibleSessions.length === 0 && (
             <EmptyState
               icon={Zap}
-              title={t("page.empty.title")}
-              hint={t("page.empty.hint")}
+              title={
+                invoiceFilter === "all"
+                  ? t("page.empty.title")
+                  : t("invoiceFilter.empty")
+              }
+              hint={
+                invoiceFilter === "all"
+                  ? t("page.empty.hint")
+                  : t("invoiceFilter.emptyHint")
+              }
             />
           )}
 
-          {sessions.map((s) => {
+          {visibleSessions.map(({
+            session: s,
+            invoice,
+          }) => {
             const placeLabel = formatPlaceLabel(
               s.placeName,
               s.address,
@@ -392,6 +517,35 @@ export default async function ChargesPage({
                     <ChevronRight className="h-4 w-4 text-neutral-400 transition group-hover:translate-x-0.5 group-hover:text-neutral-700 dark:group-hover:text-neutral-200" />
                   </div>
                 </div>
+
+                {invoice.supercharger && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <StatusBadge tone="rose">
+                      Supercharger
+                    </StatusBadge>
+
+                    {invoice.hasPdf ? (
+                      <StatusBadge tone="emerald">
+                        <ReceiptText
+                          aria-hidden
+                          className="mr-1 h-3 w-3"
+                        />
+                        {t("invoiceFilter.pdfPresent")}
+                      </StatusBadge>
+                    ) : invoice.completed ? (
+                      <StatusBadge tone="amber">
+                        {t("invoiceFilter.pdfMissing")}
+                      </StatusBadge>
+                    ) : null}
+
+                    {invoice.hasCsvInvoice &&
+                      !invoice.hasPdf && (
+                        <StatusBadge tone="neutral">
+                          {t("invoiceFilter.csvPresent")}
+                        </StatusBadge>
+                      )}
+                  </div>
+                )}
 
                 <MetricGrid
                   columns={5}

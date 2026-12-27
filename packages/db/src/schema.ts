@@ -2,6 +2,9 @@ import {
   bigint,
   boolean,
   char,
+  check,
+  customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -15,6 +18,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // Konventionen:
 // - Alle Zeitstempel timestamptz (UTC); Anzeige-Timezone ist App-Konfiguration.
@@ -45,6 +49,16 @@ export const placeType = pgEnum("place_type", [
   "parking",
   "other",
 ]);
+
+// Original documents are stored inside PostgreSQL.
+const pdfBinary = customType<{
+  data: Buffer;
+  driverData: Buffer;
+}>({
+  dataType() {
+    return "bytea";
+  },
+});
 
 const id = () =>
   bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey();
@@ -232,6 +246,7 @@ export const chargeSessions = pgTable(
     maxPowerKw: doublePrecision("max_power_kw"),
     avgPowerKw: doublePrecision("avg_power_kw"),
     chargerType: chargerType("charger_type"),
+    chargerBrand: text("charger_brand"),
     outsideTempAvg: doublePrecision("outside_temp_avg"),
     durationSeconds: integer("duration_seconds"),
     cost: numeric("cost", { precision: 10, scale: 2 }),
@@ -754,6 +769,179 @@ export const importChanges = pgTable(
     index("import_changes_entity_idx").on(t.entityType, t.entityId),
   ],
 );
+
+// Original Tesla charging invoices and extracted billing data.
+// The charging session remains the source of recorded energy.
+export const teslaPdfInvoices = pgTable(
+  "tesla_pdf_invoices",
+  {
+    id: id(),
+
+    chargeSessionId: bigint(
+      "charge_session_id",
+      { mode: "number" },
+    )
+      .notNull()
+      .references(() => chargeSessions.id, {
+        onDelete: "restrict",
+      }),
+
+    importRunId: bigint(
+      "import_run_id",
+      { mode: "number" },
+    )
+      .notNull()
+      .references(() => importRuns.id, {
+        onDelete: "restrict",
+      }),
+
+    issuer: text("issuer").notNull(),
+    invoiceNumber: text("invoice_number").notNull(),
+
+    invoiceDate: date(
+      "invoice_date",
+      { mode: "string" },
+    ).notNull(),
+
+    eventDate: date(
+      "event_date",
+      { mode: "string" },
+    ).notNull(),
+
+    vin: text("vin").notNull(),
+
+    stationName: text("station_name").notNull(),
+    stationSerial: text("station_serial"),
+    stallNumber: integer("stall_number"),
+
+    stationPowerKw: doublePrecision(
+      "station_power_kw",
+    ),
+
+    billedEnergyKwh: numeric(
+      "billed_energy_kwh",
+      { precision: 16, scale: 6 },
+    ).notNull(),
+
+    unitPriceNet: numeric(
+      "unit_price_net",
+      { precision: 16, scale: 8 },
+    ).notNull(),
+
+    vatPercent: numeric(
+      "vat_percent",
+      { precision: 5, scale: 2 },
+    ).notNull(),
+
+    totalNet: numeric(
+      "total_net",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    totalVat: numeric(
+      "total_vat",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    totalGross: numeric(
+      "total_gross",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    currency: char("currency", {
+      length: 3,
+    }).notNull(),
+
+    // full | partial | manual
+    matchKind: text("match_kind").notNull(),
+
+    // Indicates whether the invoice was also applied
+    // to the charging session's cost field.
+    costApplied: boolean("cost_applied")
+      .notNull()
+      .default(false),
+
+    pdfSha256: char("pdf_sha256", {
+      length: 64,
+    }).notNull(),
+
+    pdfSizeBytes: integer("pdf_size_bytes").notNull(),
+
+    pdfContent: pdfBinary("pdf_content").notNull(),
+
+    createdBy: text("created_by").notNull(),
+
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("tesla_pdf_invoice_number_uq")
+      .on(t.issuer, t.invoiceNumber),
+
+    unique("tesla_pdf_invoice_hash_uq")
+      .on(t.pdfSha256),
+
+    unique("tesla_pdf_invoice_charge_uq")
+      .on(t.chargeSessionId),
+
+    index("tesla_pdf_invoice_run_idx")
+      .on(t.importRunId),
+
+    index("tesla_pdf_invoice_event_date_idx")
+      .on(t.eventDate),
+
+    check(
+      "tesla_pdf_invoice_energy_ck",
+      sql`${t.billedEnergyKwh} >= 0`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_price_ck",
+      sql`${t.unitPriceNet} >= 0`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_vat_ck",
+      sql`${t.vatPercent} >= 0 AND
+          ${t.vatPercent} <= 100`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_totals_ck",
+      sql`${t.totalNet} >= 0 AND
+          ${t.totalVat} >= 0 AND
+          ${t.totalGross} =
+          ${t.totalNet} + ${t.totalVat}`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_currency_ck",
+      sql`${t.currency} = 'EUR'`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_vin_ck",
+      sql`length(${t.vin}) = 17`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_kind_ck",
+      sql`${t.matchKind} IN ('full', 'partial', 'manual')`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_size_ck",
+      sql`${t.pdfSizeBytes} BETWEEN 5 AND 5242880 AND
+          octet_length(${t.pdfContent}) = ${t.pdfSizeBytes}`,
+    ),
+
+    check(
+      "tesla_pdf_invoice_sha256_ck",
+      sql`${t.pdfSha256} ~ '^[0-9a-f]{64}$'`,
+    ),
+  ],
+);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

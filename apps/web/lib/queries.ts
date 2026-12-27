@@ -716,6 +716,7 @@ export async function getChargeSessionById(id: number) {
       maxPowerKw: chargeSessions.maxPowerKw,
       avgPowerKw: chargeSessions.avgPowerKw,
       chargerType: chargeSessions.chargerType,
+      chargerBrand: chargeSessions.chargerBrand,
       outsideTempAvg: chargeSessions.outsideTempAvg,
       durationSeconds: chargeSessions.durationSeconds,
       cost: chargeSessions.cost,

@@ -78,7 +78,8 @@
       "selectFile": "Bitte eine Tesla-CSV-Datei auswählen.",
       "fileTooLarge": "Die Tesla-CSV ist größer als 5 MB.",
       "tooManyRows": "Die Tesla-CSV enthält mehr als {max} Einträge.",
-      "recordCreateFailed": "Der Tesla-Ladedatensatz konnte nicht angelegt werden."
+      "recordCreateFailed": "Der Tesla-Ladedatensatz konnte nicht angelegt werden.",
+      "pdfConflict": "CSV-Zeile {row}: Die Rechnungsdaten widersprechen einer bereits gespeicherten PDF-Rechnung. Der CSV-Import wurde zum Schutz der vorhandenen Daten abgebrochen."
     }
   },
   "tronityCharging": {
@@ -151,7 +152,8 @@
       "tronity": "TRONITY Ladungen",
       "teslaCharging": "Tesla Supercharger",
       "tessie": "Tessie",
-      "teslafi": "TeslaFi"
+      "teslafi": "TeslaFi",
+      "teslaPdfInvoice": "Tesla-PDF-Laderechnung"
     },
     "status": {
       "running": "Läuft",
@@ -188,8 +190,10 @@
       "confirmationRequired": "Rollback muss ausdrücklich bestätigt werden.",
       "notFound": "Der Import wurde nicht gefunden.",
       "running": "Ein laufender Import kann nicht zurückgesetzt werden.",
-      "alreadyRolledBack": "Dieser Import wurde bereits vollständig zurückgesetzt."
-    }
+      "alreadyRolledBack": "Dieser Import wurde bereits vollständig zurückgesetzt.",
+      "invoiceConflict": "Die Rechnung oder ihre Ladekosten wurden nachträglich geändert. Der gesamte Rollback wurde zum Schutz dieser Daten abgebrochen."
+    },
+    "pdfRollbackNotice": "Beim Zurücksetzen wird auch die gespeicherte Original-PDF-Datei entfernt. Der Ladevorgang bleibt erhalten."
   },
   "apiErrors": {
     "notAuthenticated": "Nicht angemeldet."

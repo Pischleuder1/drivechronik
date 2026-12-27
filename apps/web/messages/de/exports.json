@@ -13,7 +13,9 @@
     "noTrackDataDrive": "Keine Trackdaten für diese Fahrt vorhanden",
     "noTrackDataJourney": "Keine Trackdaten für diese Reise vorhanden",
     "noVehicle": "Kein Fahrzeug vorhanden",
-    "invalidYear": "Ungültiges Jahr (erwartet: YYYY)"
+    "invalidYear": "Ungültiges Jahr (erwartet: YYYY)",
+    "pdfExportTooLarge": "Die gespeicherten PDF-Rechnungen überschreiten das ZIP-Exportlimit von 128 MB. Bitte eine vollständige Datenbanksicherung verwenden.",
+    "pdfExportIntegrity": "Die Prüfsumme oder Dateigröße einer PDF-Rechnung ist fehlerhaft. Der Export wurde abgebrochen."
   },
   "journeyTypes": {
     "vacation": "Urlaub",

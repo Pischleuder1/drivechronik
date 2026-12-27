@@ -3,7 +3,12 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getTranslations } from "next-intl/server";
-import { appendAuditEntries, chargeSessions, places } from "@drivechronik/db";
+import {
+  appendAuditEntries,
+  chargeSessions,
+  places,
+  autoChargeCostWriteGuard,
+} from "@drivechronik/db";
 import { computeAutoChargeCost } from "@drivechronik/core";
 import { db } from "../db";
 import { validateSession } from "../auth/session";
@@ -113,7 +118,13 @@ async function recomputeAutoChargeCostsForPlace(
     await db
       .update(chargeSessions)
       .set({ cost: newCost, currency, updatedAt: new Date() })
-      .where(eq(chargeSessions.id, session.id));
+      .where(
+        and(
+          eq(chargeSessions.id, session.id),
+          eq(chargeSessions.placeId, placeId),
+          autoChargeCostWriteGuard(false),
+        ),
+      );
   }
 }
 
@@ -142,7 +153,12 @@ async function resetStaleAutoChargeCosts(): Promise<void> {
     await db
       .update(chargeSessions)
       .set({ cost: null, currency: null, costSource: null, updatedAt: new Date() })
-      .where(eq(chargeSessions.id, session.id));
+      .where(
+        and(
+          eq(chargeSessions.id, session.id),
+          autoChargeCostWriteGuard(false),
+        ),
+      );
   }
 }
 

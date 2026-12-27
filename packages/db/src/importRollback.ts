@@ -9,6 +9,7 @@ export type ImportDb = Db | DbTransaction;
 export type ImportSource =
   | "tronity"
   | "tesla_charging"
+  | "tesla_pdf_invoice"
   | "tessie"
   | "teslafi";
 
@@ -27,6 +28,7 @@ export type ImportChangeAction =
 export type ImportEntityType =
   | "charge_session"
   | "tesla_charging_record"
+  | "tesla_pdf_invoice"
   | "drive"
   | "route_points"
   | "charge_points";
@@ -239,6 +241,78 @@ export function planUpdateRollback(
     restore,
     alreadyRestored,
     conflicts,
+  };
+}
+
+/**
+ * Invoice cost, currency and provenance form one unit.
+ * Never restore individual fields of a modified invoice cost.
+ */
+export function planTeslaInvoiceCostRollback(
+  beforeValue: unknown,
+  afterValue: unknown,
+  currentValue: unknown,
+): UpdateRollbackPlan {
+  const before = asSnapshot(beforeValue, "before");
+  const after = asSnapshot(afterValue, "after");
+  const current = asSnapshot(currentValue, "current");
+
+  const fields = [
+    "cost",
+    "currency",
+    "costSource",
+  ] as const;
+
+  for (const snapshot of [before, after]) {
+    if (
+      Object.keys(snapshot).length !== fields.length ||
+      fields.some((field) => !(field in snapshot))
+    ) {
+      throw new Error("Invalid invoice cost snapshot");
+    }
+  }
+
+  if (after.costSource !== "tesla_invoice") {
+    throw new Error("Invalid invoice cost provenance");
+  }
+
+  const equals = (snapshot: ImportSnapshot) =>
+    fields.every(
+      (field) =>
+        field in current &&
+        importJsonEqual(
+          current[field],
+          snapshot[field],
+        ),
+    );
+
+  if (equals(before)) {
+    return {
+      restore: {},
+      alreadyRestored: [...fields],
+      conflicts: [],
+    };
+  }
+
+  if (equals(after)) {
+    return planUpdateRollback(
+      before,
+      after,
+      current,
+    );
+  }
+
+  return {
+    restore: {},
+    alreadyRestored: [],
+    conflicts: fields.filter(
+      (field) =>
+        !(field in current) ||
+        !importJsonEqual(
+          current[field],
+          after[field],
+        ),
+    ),
   };
 }
 

@@ -23,6 +23,9 @@ import {
   type ImportHistoryRun,
 } from "./ImportHistory";
 import { TeslaChargingImport } from "./TeslaChargingImport";
+import {
+  TeslaInvoiceBatchImport,
+} from "../../../components/TeslaInvoiceBatchImport";
 import { TeslaFiImport } from "./TeslaFiImport";
 import { TessieImport } from "./TessieImport";
 import { TronityChargingImport } from "./TronityChargingImport";
@@ -237,6 +240,8 @@ export default async function ImportPage() {
 
           <TeslaChargingImport />
         </Panel>
+
+        <TeslaInvoiceBatchImport />
 
         <Panel
           title={

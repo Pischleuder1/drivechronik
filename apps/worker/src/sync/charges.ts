@@ -76,6 +76,10 @@ export async function syncCharges(
             maxPowerKw: sql`excluded.max_power_kw`,
             avgPowerKw: sql`excluded.avg_power_kw`,
             chargerType: sql`excluded.charger_type`,
+            chargerBrand: sql`COALESCE(
+              excluded.charger_brand,
+              ${chargeSessions.chargerBrand}
+            )`,
             outsideTempAvg: sql`excluded.outside_temp_avg`,
             durationSeconds: sql`excluded.duration_seconds`,
             syncedAt: sql`excluded.synced_at`,
@@ -157,6 +161,9 @@ function toChargeValues(
     maxPowerKw: c.max_power_kw,
     avgPowerKw: c.avg_power_kw,
     chargerType: c.is_dc ? ("dc" as const) : ("ac" as const),
+    chargerBrand: c.is_dc
+      ? (c.charger_brand ?? null)
+      : null,
     outsideTempAvg: c.outside_temp_avg,
     durationSeconds,
     // cost ist user-owned: nur beim INSERT gesetzt, nie im DO UPDATE SET.

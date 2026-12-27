@@ -135,6 +135,7 @@ export interface TmChargingProcess {
   max_power_kw: number | null;
   avg_power_kw: number | null;
   is_dc: boolean | null;
+  charger_brand?: string | null;
   outside_temp_avg: number | null;
 }
 
@@ -162,6 +163,7 @@ function chargingProcessSelect(
       c.max_power_kw,
       c.avg_power_kw,
       c.is_dc,
+      c.charger_brand,
       c.outside_temp_avg
     FROM charging_processes cp
     LEFT JOIN positions p ON p.id = cp.position_id
@@ -171,8 +173,30 @@ function chargingProcessSelect(
         MAX(ch.charger_power)::float8 AS max_power_kw,
         AVG(ch.charger_power) FILTER (WHERE ch.charger_power > 0)::float8 AS avg_power_kw,
         BOOL_OR(ch.fast_charger_present) AS is_dc,
+        CASE COUNT(DISTINCT b.brand)
+          FILTER (
+            WHERE ch.fast_charger_present IS TRUE
+          )
+          WHEN 0 THEN NULL
+          WHEN 1 THEN MIN(b.brand)
+            FILTER (
+              WHERE ch.fast_charger_present IS TRUE
+            )
+          ELSE 'mixed'
+        END AS charger_brand,
         AVG(ch.outside_temp)::float8 AS outside_temp_avg
       FROM charges ch
+      CROSS JOIN LATERAL (
+        SELECT NULLIF(
+          NULLIF(
+            lower(btrim(
+              to_jsonb(ch)->>'fast_charger_brand'
+            )),
+            ''
+          ),
+          'unknown'
+        ) AS brand
+      ) b
       WHERE ch.charging_process_id = cp.id
     ) c ON true
     WHERE ${where}

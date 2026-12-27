@@ -109,6 +109,11 @@ export function AnnotationForm({
               })}
             </span>
           )}
+          {costSource === "tesla_invoice" && (
+            <span className="text-xs text-neutral-400 dark:text-neutral-500">
+              {t("annotationForm.teslaInvoiceCost")}
+            </span>
+          )}
           {costSource === "manual" && (
             <span className="text-xs text-neutral-400 dark:text-neutral-500">
               {t("annotationForm.manualCost")}

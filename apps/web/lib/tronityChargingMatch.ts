@@ -459,7 +459,8 @@ export function buildTronityMergePatch(
 
   if (
     row.cost != null &&
-    current.costSource !== "manual"
+    current.costSource !== "manual" &&
+    current.costSource !== "tesla_invoice"
   ) {
     if (
       !sameMoney(current.cost, row.cost) ||

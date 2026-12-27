@@ -4,6 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { validateSession } from "../../../../lib/auth/session";
 import { buildFullDataExport } from "../../../../lib/exports/fullDataExport";
 
+import {
+  TeslaPdfExportError,
+} from "../../../../lib/exports/teslaPdfExport";
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -25,7 +29,36 @@ export async function GET() {
     );
   }
 
-  const result = await buildFullDataExport();
+  let result: Awaited<
+    ReturnType<typeof buildFullDataExport>
+  >;
+
+  try {
+    result = await buildFullDataExport();
+  } catch (error) {
+    if (error instanceof TeslaPdfExportError) {
+      return NextResponse.json(
+        {
+          error: t(
+            error.code === "pdf_export_size"
+              ? "errors.pdfExportTooLarge"
+              : "errors.pdfExportIntegrity",
+          ),
+        },
+        {
+          status:
+            error.code === "pdf_export_size"
+              ? 413
+              : 409,
+          headers: {
+            "Cache-Control": "private, no-store",
+          },
+        },
+      );
+    }
+
+    throw error;
+  }
 
   const body = new ArrayBuffer(
     result.bytes.byteLength,
@@ -44,7 +77,7 @@ export async function GET() {
       "X-DriveChronik-Export-Format":
         "drivechronik-full-data-export",
       "X-DriveChronik-Export-Version":
-        "1",
+        String(result.manifest.formatVersion),
     },
   });
 }

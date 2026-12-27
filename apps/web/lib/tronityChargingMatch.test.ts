@@ -268,6 +268,22 @@ describe("buildTronityMergePatch", () => {
     expect(patch.notes).toBeUndefined();
   });
 
+  it("preserves imported Tesla invoice costs", () => {
+    const patch =
+      buildTronityMergePatch(
+        row({ cost: 8.00 }),
+        candidate({
+          cost: "17.02",
+          currency: "EUR",
+          costSource: "tesla_invoice",
+        }),
+      );
+
+    expect(patch.cost).toBeUndefined();
+    expect(patch.currency).toBeUndefined();
+    expect(patch.costSource).toBeUndefined();
+  });
+
   it("replaces automatic costs with actual TRONITY costs", () => {
     const patch =
       buildTronityMergePatch(

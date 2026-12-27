@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.11] - 2026-12-27
+
+### Added
+
+- Import original Tesla Supercharger PDF invoices directly
+  from individual charging sessions.
+- Batch import of up to 50 PDF invoices.
+- Automatic matching by vehicle VIN, charging date,
+  station location and billed energy.
+- Explicit confirmation for partial billing, including
+  charging sessions covered partly by free charging credits.
+- Tesla Supercharger identification using TeslaMate
+  fast-charger manufacturer information.
+- Charging-list filters and PDF invoice status indicators.
+- Local PDF storage, invoice preview and download.
+- PDF invoice metadata in JSON and CSV exports.
+- Original PDF documents and SHA-256 checksums in
+  full data export format version 2.
+- Import history and transactional invoice rollback.
+
+### Changed
+
+- Protect invoice-derived charging costs against automatic
+  recalculation and conflicting data imports.
+- Protect manually entered charging costs during invoice import.
+- Detect conflicting PDF and CSV invoice assignments.
+- Restore original charging-cost values during invoice rollback.
+- Include Poppler PDF tools in the web container runtime.
+
+### Migration
+
+- Add charging-station manufacturer information.
+- Add a dedicated database table for original PDF invoices
+  and their structured metadata.
+- Database migration required before starting the new web
+  and worker containers.
+- Existing charging sessions and TeslaMate data are preserved.
+- PostgreSQL backups include stored PDF documents.
+
+### Validation
+
+- Local database migration and Docker build.
+- Successful import of original Tesla PDF invoices.
+- Full and partial invoice matching.
+- Full ZIP export with verified PDF checksums.
+- Invoice rollback and successful batch re-import.
+- German and English user interfaces.
+
+
 ## [0.9.10] - 2026-12-27
 
 ### Added

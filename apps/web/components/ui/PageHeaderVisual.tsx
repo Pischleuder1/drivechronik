@@ -78,42 +78,43 @@ export function PageHeaderVisual({
           className="h-full w-full"
           preserveAspectRatio="none"
         >
-          <g
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="0.8"
-            opacity=".18"
-          >
+          <g fill="none" stroke="currentColor" strokeWidth="1" opacity=".16">
             <path d="M20 145 C135 110 210 148 320 112 C420 79 518 107 742 48" />
             <path d="M35 162 C160 130 242 166 350 133 C466 98 560 128 750 72" />
           </g>
-
           <rect
-            x="430"
-            y="43"
-            width="190"
-            height="94"
-            rx="22"
-            fill="none"
+            x="424"
+            y="42"
+            width="194"
+            height="96"
+            rx="25"
+            fill="white"
+            fillOpacity=".42"
             stroke="currentColor"
             strokeWidth="3"
           />
           <rect
-            x="623"
+            x="620"
             y="72"
-            width="18"
+            width="17"
             height="36"
-            rx="5"
+            rx="6"
             fill="currentColor"
-            opacity=".42"
+            fillOpacity=".5"
           />
-
+          <g fill="currentColor">
+            <rect x="449" y="65" width="23" height="50" rx="7" fillOpacity=".17" />
+            <rect x="482" y="65" width="23" height="50" rx="7" fillOpacity=".24" />
+            <rect x="515" y="65" width="23" height="50" rx="7" fillOpacity=".32" />
+            <rect x="548" y="65" width="23" height="50" rx="7" fillOpacity=".44" />
+          </g>
           <path
-            d="M522 27 L476 92 H519 L494 151 L572 73 H530 L553 27 Z"
-            fill="currentColor"
-            opacity=".32"
+            d="M320 112 L328 104"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
           />
-
           <circle
             cx="320"
             cy="112"

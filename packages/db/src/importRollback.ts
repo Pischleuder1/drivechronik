@@ -10,6 +10,7 @@ export type ImportSource =
   | "tronity"
   | "tesla_charging"
   | "tesla_pdf_invoice"
+  | "enbw_pdf_invoice"
   | "tessie"
   | "teslafi";
 
@@ -29,6 +30,8 @@ export type ImportEntityType =
   | "charge_session"
   | "tesla_charging_record"
   | "tesla_pdf_invoice"
+  | "provider_pdf_invoice"
+  | "provider_pdf_invoice_item"
   | "drive"
   | "route_points"
   | "charge_points";
@@ -272,7 +275,10 @@ export function planTeslaInvoiceCostRollback(
     }
   }
 
-  if (after.costSource !== "tesla_invoice") {
+  if (
+    after.costSource !== "tesla_invoice" &&
+    after.costSource !== "enbw_invoice"
+  ) {
     throw new Error("Invalid invoice cost provenance");
   }
 

@@ -19,6 +19,8 @@ import {
   journeyItems,
   teslaChargingRecords,
   teslaPdfInvoices,
+  providerPdfInvoices,
+  providerPdfInvoiceItems,
 } from "./schema.js";
 
 import {
@@ -1141,6 +1143,159 @@ async function evaluateTeslaPdfInvoiceChange(
   };
 }
 
+
+async function evaluateProviderPdfInvoiceChange(
+  db: ImportDb,
+  change: StoredImportChange,
+  lockRow = false,
+): Promise<ImportRollbackDetail> {
+  const base = {
+    changeId: change.id,
+    entityType: change.entityType,
+    entityId: change.entityId,
+    action: change.action,
+    restoreFields: [] as string[],
+    alreadyRestoredFields: [] as string[],
+  };
+
+  if (change.action !== "insert") {
+    return {
+      ...base,
+      outcome: "conflict",
+      conflicts: ["unsupported_action"],
+    };
+  }
+
+  let current: Record<string, unknown> | undefined;
+  let actualRunId: number | null = null;
+
+  if (change.entityType === "provider_pdf_invoice") {
+    if (lockRow) {
+      await db.execute(sql`
+        select id
+        from provider_pdf_invoices
+        where id = ${change.entityId}
+        for update
+      `);
+    }
+
+    const rows = await db
+      .select({
+        importRunId: providerPdfInvoices.importRunId,
+        issuer: providerPdfInvoices.issuer,
+        invoiceNumber: providerPdfInvoices.invoiceNumber,
+        invoiceDate: providerPdfInvoices.invoiceDate,
+        billingMonth: providerPdfInvoices.billingMonth,
+        totalNet: providerPdfInvoices.totalNet,
+        totalVat: providerPdfInvoices.totalVat,
+        totalGross: providerPdfInvoices.totalGross,
+        currency: providerPdfInvoices.currency,
+        pdfSha256: providerPdfInvoices.pdfSha256,
+        pdfSizeBytes: providerPdfInvoices.pdfSizeBytes,
+        createdBy: providerPdfInvoices.createdBy,
+      })
+      .from(providerPdfInvoices)
+      .where(eq(providerPdfInvoices.id, change.entityId))
+      .limit(1);
+
+    current = rows[0] as Record<string, unknown> | undefined;
+    actualRunId = rows[0]?.importRunId ?? null;
+  } else if (change.entityType === "provider_pdf_invoice_item") {
+    if (lockRow) {
+      await db.execute(sql`
+        select id
+        from provider_pdf_invoice_items
+        where id = ${change.entityId}
+        for update
+      `);
+    }
+
+    const rows = await db
+      .select({
+        invoiceId: providerPdfInvoiceItems.invoiceId,
+        chargeSessionId: providerPdfInvoiceItems.chargeSessionId,
+        lineNumber: providerPdfInvoiceItems.lineNumber,
+        eventDate: providerPdfInvoiceItems.eventDate,
+        startTime: providerPdfInvoiceItems.startTime,
+        endTime: providerPdfInvoiceItems.endTime,
+        durationSeconds: providerPdfInvoiceItems.durationSeconds,
+        stationAddress: providerPdfInvoiceItems.stationAddress,
+        postalCode: providerPdfInvoiceItems.postalCode,
+        city: providerPdfInvoiceItems.city,
+        chargerType: providerPdfInvoiceItems.chargerType,
+        evseId: providerPdfInvoiceItems.evseId,
+        transactionId: providerPdfInvoiceItems.transactionId,
+        paymentMethod: providerPdfInvoiceItems.paymentMethod,
+        energyKwh: providerPdfInvoiceItems.energyKwh,
+        totalNet: providerPdfInvoiceItems.totalNet,
+        totalGross: providerPdfInvoiceItems.totalGross,
+        matchKind: providerPdfInvoiceItems.matchKind,
+        costApplied: providerPdfInvoiceItems.costApplied,
+      })
+      .from(providerPdfInvoiceItems)
+      .where(eq(providerPdfInvoiceItems.id, change.entityId))
+      .limit(1);
+
+    current = rows[0] as Record<string, unknown> | undefined;
+
+    if (rows[0]) {
+      const parents = await db
+        .select({
+          importRunId: providerPdfInvoices.importRunId,
+        })
+        .from(providerPdfInvoices)
+        .where(
+          eq(providerPdfInvoices.id, rows[0].invoiceId),
+        )
+        .limit(1);
+
+      actualRunId = parents[0]?.importRunId ?? null;
+    }
+  } else {
+    return {
+      ...base,
+      outcome: "conflict",
+      conflicts: ["unsupported_entity"],
+    };
+  }
+
+  if (!current) {
+    return {
+      ...base,
+      outcome: "already_deleted",
+      conflicts: [],
+    };
+  }
+
+  try {
+    if (
+      actualRunId !== change.importRunId ||
+      !change.after ||
+      typeof change.after !== "object" ||
+      Array.isArray(change.after) ||
+      !canRollbackInsert(change.after, current)
+    ) {
+      return {
+        ...base,
+        outcome: "conflict",
+        conflicts: ["invoice_changed"],
+      };
+    }
+  } catch {
+    return {
+      ...base,
+      outcome: "conflict",
+      conflicts: ["invalid_after_snapshot"],
+    };
+  }
+
+  return {
+    ...base,
+    outcome: "delete",
+    conflicts: [],
+  };
+}
+
 async function evaluateChange(
   db: ImportDb,
   change: StoredImportChange,
@@ -1151,6 +1306,16 @@ async function evaluateChange(
     change.entityType === "tesla_pdf_invoice"
   ) {
     return evaluateTeslaPdfInvoiceChange(
+      db,
+      change,
+      lockRow,
+    );
+  }
+  if (
+    change.entityType === "provider_pdf_invoice" ||
+    change.entityType === "provider_pdf_invoice_item"
+  ) {
+    return evaluateProviderPdfInvoiceChange(
       db,
       change,
       lockRow,
@@ -1247,14 +1412,18 @@ async function buildPreview(
         db,
         change,
         lockRows,
-        run.source === "tesla_pdf_invoice",
+        run.source === "tesla_pdf_invoice" ||
+        run.source === "enbw_pdf_invoice",
       ),
     );
   }
 
   // PDF und Kosten nur gemeinsam zuruecksetzen.
   if (
-    run.source === "tesla_pdf_invoice" &&
+    (
+      run.source === "tesla_pdf_invoice" ||
+      run.source === "enbw_pdf_invoice"
+    ) &&
     details.some(
       (item) => item.conflicts.length > 0,
     )
@@ -1408,6 +1577,44 @@ export async function rollbackImportRun(
 
             continue;
           }
+          if (
+            detail.entityType === "provider_pdf_invoice_item"
+          ) {
+            const rows = await tx
+              .delete(providerPdfInvoiceItems)
+              .where(
+                eq(
+                  providerPdfInvoiceItems.id,
+                  detail.entityId,
+                ),
+              )
+              .returning({
+                id: providerPdfInvoiceItems.id,
+              });
+
+            if (rows.length > 0) deleted++;
+            continue;
+          }
+
+          if (
+            detail.entityType === "provider_pdf_invoice"
+          ) {
+            const rows = await tx
+              .delete(providerPdfInvoices)
+              .where(
+                eq(
+                  providerPdfInvoices.id,
+                  detail.entityId,
+                ),
+              )
+              .returning({
+                id: providerPdfInvoices.id,
+              });
+
+            if (rows.length > 0) deleted++;
+            continue;
+          }
+
           if (
             detail.entityType === "drive"
           ) {

@@ -942,6 +942,221 @@ export const teslaPdfInvoices = pgTable(
   ],
 );
 
+
+// Provider invoices can contain several charging positions or none at all.
+// Tesla's existing one-invoice-per-session table remains unchanged.
+export const providerPdfInvoices = pgTable(
+  "provider_pdf_invoices",
+  {
+    id: id(),
+
+    importRunId: bigint(
+      "import_run_id",
+      { mode: "number" },
+    )
+      .notNull()
+      .references(() => importRuns.id, {
+        onDelete: "restrict",
+      }),
+
+    issuer: text("issuer").notNull(),
+    invoiceNumber: text("invoice_number").notNull(),
+
+    invoiceDate: date(
+      "invoice_date",
+      { mode: "string" },
+    ).notNull(),
+
+    billingMonth: text("billing_month").notNull(),
+
+    totalNet: numeric(
+      "total_net",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    totalVat: numeric(
+      "total_vat",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    totalGross: numeric(
+      "total_gross",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    currency: char("currency", {
+      length: 3,
+    }).notNull(),
+
+    pdfSha256: char("pdf_sha256", {
+      length: 64,
+    }).notNull(),
+
+    pdfSizeBytes: integer("pdf_size_bytes").notNull(),
+    pdfContent: pdfBinary("pdf_content").notNull(),
+    createdBy: text("created_by").notNull(),
+
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("provider_pdf_invoice_number_uq")
+      .on(t.issuer, t.invoiceNumber),
+
+    unique("provider_pdf_invoice_hash_uq")
+      .on(t.pdfSha256),
+
+    index("provider_pdf_invoice_run_idx")
+      .on(t.importRunId),
+
+    index("provider_pdf_invoice_date_idx")
+      .on(t.invoiceDate),
+
+    check(
+      "provider_pdf_invoice_totals_ck",
+      sql`${t.totalNet} >= 0 AND
+          ${t.totalVat} >= 0 AND
+          ${t.totalGross} = ${t.totalNet} + ${t.totalVat}`,
+    ),
+
+    check(
+      "provider_pdf_invoice_currency_ck",
+      sql`${t.currency} = 'EUR'`,
+    ),
+
+    check(
+      "provider_pdf_invoice_size_ck",
+      sql`${t.pdfSizeBytes} BETWEEN 5 AND 5242880 AND
+          octet_length(${t.pdfContent}) = ${t.pdfSizeBytes}`,
+    ),
+
+    check(
+      "provider_pdf_invoice_sha256_ck",
+      sql`${t.pdfSha256} ~ '^[0-9a-f]{64}$'`,
+    ),
+  ],
+);
+
+export const providerPdfInvoiceItems = pgTable(
+  "provider_pdf_invoice_items",
+  {
+    id: id(),
+
+    invoiceId: bigint(
+      "invoice_id",
+      { mode: "number" },
+    )
+      .notNull()
+      .references(() => providerPdfInvoices.id, {
+        onDelete: "cascade",
+      }),
+
+    chargeSessionId: bigint(
+      "charge_session_id",
+      { mode: "number" },
+    ).references(() => chargeSessions.id, {
+      onDelete: "restrict",
+    }),
+
+    lineNumber: integer("line_number").notNull(),
+
+    eventDate: date(
+      "event_date",
+      { mode: "string" },
+    ).notNull(),
+
+    startTime: timestamp(
+      "start_time",
+      { withTimezone: true },
+    ).notNull(),
+
+    endTime: timestamp(
+      "end_time",
+      { withTimezone: true },
+    ).notNull(),
+
+    durationSeconds: integer(
+      "duration_seconds",
+    ).notNull(),
+
+    stationAddress: text("station_address").notNull(),
+    postalCode: text("postal_code").notNull(),
+    city: text("city").notNull(),
+    chargerType: text("charger_type").notNull(),
+
+    evseId: text("evse_id").notNull(),
+    transactionId: text("transaction_id").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+
+    energyKwh: numeric(
+      "energy_kwh",
+      { precision: 16, scale: 6 },
+    ).notNull(),
+
+    totalNet: numeric(
+      "total_net",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    totalGross: numeric(
+      "total_gross",
+      { precision: 12, scale: 2 },
+    ).notNull(),
+
+    // unmatched | full | partial | manual
+    matchKind: text("match_kind")
+      .notNull()
+      .default("unmatched"),
+
+    costApplied: boolean("cost_applied")
+      .notNull()
+      .default(false),
+
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("provider_pdf_item_line_uq")
+      .on(t.invoiceId, t.lineNumber),
+
+    unique("provider_pdf_item_transaction_uq")
+      .on(t.invoiceId, t.transactionId),
+
+    index("provider_pdf_item_session_idx")
+      .on(t.chargeSessionId),
+
+    index("provider_pdf_item_event_date_idx")
+      .on(t.eventDate),
+
+    check(
+      "provider_pdf_item_energy_ck",
+      sql`${t.energyKwh} >= 0`,
+    ),
+
+    check(
+      "provider_pdf_item_amounts_ck",
+      sql`${t.totalNet} >= 0 AND
+          ${t.totalGross} >= ${t.totalNet}`,
+    ),
+
+    check(
+      "provider_pdf_item_duration_ck",
+      sql`${t.durationSeconds} >= 0 AND
+          ${t.endTime} >= ${t.startTime}`,
+    ),
+
+    check(
+      "provider_pdf_item_charger_type_ck",
+      sql`${t.chargerType} IN ('ac', 'dc')`,
+    ),
+
+    check(
+      "provider_pdf_item_match_kind_ck",
+      sql`${t.matchKind} IN ('unmatched', 'full', 'partial', 'manual')`,
+    ),
+  ],
+);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

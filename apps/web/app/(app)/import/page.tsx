@@ -1,7 +1,7 @@
+import { ProviderBrandMark } from "../../../components/ProviderBrandMark";
 import {
   BatteryCharging,
   DatabaseZap,
-  ReceiptText,
 } from "lucide-react";
 import { desc, eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
@@ -26,6 +26,7 @@ import { TeslaChargingImport } from "./TeslaChargingImport";
 import {
   TeslaInvoiceBatchImport,
 } from "../../../components/TeslaInvoiceBatchImport";
+import { EnbwInvoiceImport } from "../../../components/EnbwInvoiceImport";
 import { TeslaFiImport } from "./TeslaFiImport";
 import { TessieImport } from "./TessieImport";
 import { TronityChargingImport } from "./TronityChargingImport";
@@ -219,10 +220,7 @@ export default async function ImportPage() {
           title={
             <ImportPanelTitle
               icon={
-                <ReceiptText
-                  aria-hidden
-                  size={20}
-                />
+                <ProviderBrandMark provider="tesla" />
               }
               title={t(
                 "teslaCharging.title",
@@ -242,6 +240,8 @@ export default async function ImportPage() {
         </Panel>
 
         <TeslaInvoiceBatchImport />
+
+        <EnbwInvoiceImport />
 
         <Panel
           title={

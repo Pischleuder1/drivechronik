@@ -138,6 +138,18 @@
       "batchDone": "All selected invoices have been processed.",
       "batchNew": "Select new files",
       "batchActive": "Current invoice"
+    },
+    "enbw": {
+      "title": "EnBW invoice",
+      "invoiceNumber": "Invoice number",
+      "invoiceDate": "Invoice date",
+      "location": "Charging location",
+      "energy": "Billed energy",
+      "amount": "Invoice amount",
+      "costApplied": "Invoice amount was applied as the charging cost.",
+      "costPreserved": "Existing charging costs were left unchanged.",
+      "openPdf": "Open PDF",
+      "downloadPdf": "Download PDF"
     }
   },
   "annotationForm": {
@@ -204,6 +216,21 @@
     "locationSessions": "Sessions",
     "note": "10–80% and 20–60% are interpolated from recorded TeslaMate charging curves. Anomalies are comparative indicators, not diagnostics."
   },
+  "invoiceOverview": {
+  "open": "Invoices",
+      "import": "Invoice import",
+  "title": "Invoices",
+  "subtitle": "Imported Tesla and EnBW PDF invoices for the selected month.",
+  "month": "Month",
+  "empty": "No PDF invoices were found for this month.",
+  "invoiceDate": "Invoice date",
+  "eventDate": "Charging date",
+  "location": "Charging location",
+  "energy": "Billed energy",
+  "amount": "Invoice amount",
+  "openPdf": "Open PDF",
+  "back": "Back to charging overview"
+},
   "teslaOverview": {
     "open": "Tesla invoices",
     "title": "Tesla invoices",
@@ -261,5 +288,26 @@
     "filteredCount": "Showing {visible} of {total} charging sessions. Monthly statistics remain unchanged.",
     "empty": "No matching charging sessions.",
     "emptyHint": "Select another invoice filter or month."
+  },
+  "enbwImport": {
+    "title": "EnBW charging invoices (PDF)",
+    "description": "Review the invoice and matching charging sessions.",
+    "selectFile": "Select PDF invoice",
+    "limit": "One PDF file, up to 5 MB.",
+    "check": "Check invoice",
+    "processing": "Processing …",
+    "invoiceNumber": "Invoice number",
+    "invoiceDate": "Invoice date",
+    "billingMonth": "Billing month",
+    "gross": "Gross amount",
+    "duplicate": "This invoice has already been imported.",
+    "noChargingItems": "This invoice has no charging items.",
+    "matched": "Matched session",
+    "ambiguous": "Multiple sessions match; no automatic assignment was made.",
+    "unmatched": "No unambiguous charging session was found.",
+    "manualCostPreserved": "Existing manual charging costs will remain unchanged.",
+    "saved": "EnBW invoice saved.",
+    "save": "Save invoice",
+    "requestFailed": "The invoice could not be processed."
   }
 }

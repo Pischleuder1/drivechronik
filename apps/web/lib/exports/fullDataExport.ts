@@ -7,7 +7,6 @@ import {
   asc,
   getTableColumns,
   inArray,
-  sql,
 } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 
@@ -32,6 +31,8 @@ import {
   tags,
   teslaChargingRecords,
   teslaPdfInvoices,
+  providerPdfInvoiceItems,
+  providerPdfInvoices,
   vehicleMetrics,
   vehicles,
   vehicleStatus,
@@ -43,6 +44,10 @@ import {
   assertTeslaPdfExportBudget,
   prepareTeslaPdfExport,
 } from "./teslaPdfExport";
+import {
+  assertProviderPdfExportBudget,
+  prepareProviderPdfExport,
+} from "./providerPdfExport";
 
 const EXPORT_FORMAT = "drivechronik-full-data-export";
 const EXPORT_FORMAT_VERSION = 2;
@@ -246,6 +251,8 @@ export async function buildFullDataExport(
     chargeSessionRows,
     teslaChargingRows,
     teslaPdfInvoiceRows,
+    providerPdfInvoiceRows,
+    providerPdfInvoiceItemRows,
     routePointRows,
     chargePointRows,
     tagRows,
@@ -264,21 +271,28 @@ export async function buildFullDataExport(
     settingRows,
   ] = await db.transaction(
     async (tx) => {
-      const sizeRows = await tx
-        .select({
-          bytes: sql<string>`
-            coalesce(
-              sum(octet_length(${teslaPdfInvoices.pdfContent})),
-              0
-            )::text
-          `,
-        })
-        .from(teslaPdfInvoices);
-
-      assertTeslaPdfExportBudget(
-        Number(sizeRows[0]?.bytes ?? "0"),
+      const [teslaSizeRows, providerSizeRows] =
+        await Promise.all([
+          tx
+            .select({
+              bytes: teslaPdfInvoices.pdfSizeBytes,
+            })
+            .from(teslaPdfInvoices),
+          tx
+            .select({
+              bytes: providerPdfInvoices.pdfSizeBytes,
+            })
+            .from(providerPdfInvoices),
+        ]);
+      const totalPdfBytes = [
+        ...teslaSizeRows,
+        ...providerSizeRows,
+      ].reduce(
+        (total, row) => total + row.bytes,
+        0,
       );
-
+      assertTeslaPdfExportBudget(totalPdfBytes);
+      assertProviderPdfExportBudget(totalPdfBytes);
       return Promise.all([
     tx
       .select()
@@ -308,6 +322,14 @@ export async function buildFullDataExport(
       .select()
       .from(teslaPdfInvoices)
       .orderBy(asc(teslaPdfInvoices.id)),
+    tx
+      .select()
+      .from(providerPdfInvoices)
+      .orderBy(asc(providerPdfInvoices.id)),
+    tx
+      .select()
+      .from(providerPdfInvoiceItems)
+      .orderBy(asc(providerPdfInvoiceItems.id)),
     tx
       .select()
       .from(routePoints)
@@ -420,11 +442,18 @@ export async function buildFullDataExport(
     },
   );
 
-  const pdfDocuments =
+  const teslaPdfDocuments =
     teslaPdfInvoiceRows.map(
       prepareTeslaPdfExport,
     );
-
+  const providerPdfDocuments =
+    providerPdfInvoiceRows.map(
+      prepareProviderPdfExport,
+    );
+  const pdfDocuments = [
+    ...teslaPdfDocuments,
+    ...providerPdfDocuments,
+  ];
   const tables: ExportTable[] = [
     {
       name: "vehicles",
@@ -479,10 +508,33 @@ export async function buildFullDataExport(
         "pdfPath",
       ],
       rows: normalizeRows(
-        pdfDocuments.map(
+        teslaPdfDocuments.map(
           (document) => document.metadata,
         ),
       ),
+    },
+    {
+      name: "provider_pdf_invoices",
+      columns: [
+        ...Object.keys(
+          getTableColumns(providerPdfInvoices),
+        ).filter(
+          (key) => key !== "pdfContent",
+        ),
+        "pdfPath",
+      ],
+      rows: normalizeRows(
+        providerPdfDocuments.map(
+          (document) => document.metadata,
+        ),
+      ),
+    },
+    {
+      name: "provider_pdf_invoice_items",
+      columns: Object.keys(
+        getTableColumns(providerPdfInvoiceItems),
+      ),
+      rows: normalizeRows(providerPdfInvoiceItemRows),
     },
     {
       name: "route_points",
@@ -701,7 +753,7 @@ export async function buildFullDataExport(
         "json/ enthält die vollständigen strukturierten Daten.",
         "csv/ enthält dieselben fachlichen Tabellen in lesbarer Tabellenform.",
         "manifest.json enthält Zeilenzahlen und SHA-256-Prüfsummen.",
-        "documents/tesla-invoices/ enthält unveränderte Original-PDF-Rechnungen.",
+        "documents/tesla-invoices/ und documents/provider-invoices/ enthalten unveränderte Original-PDF-Rechnungen.",
         "Die Zuordnung erfolgt über pdfPath und chargeSessionId.",
         "Der Export enthält vertrauliche Fahrzeug- und Rechnungsdaten.",
         "Für eine vollständige Systemwiederherstellung PostgreSQL-Backups verwenden.",

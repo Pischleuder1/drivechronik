@@ -138,6 +138,18 @@
       "batchDone": "Alle ausgewählten Rechnungen wurden bearbeitet.",
       "batchNew": "Neue Dateiauswahl",
       "batchActive": "Aktuelle Rechnung"
+    },
+    "enbw": {
+      "title": "EnBW-Rechnung",
+      "invoiceNumber": "Rechnungsnummer",
+      "invoiceDate": "Rechnungsdatum",
+      "location": "Ladeort",
+      "energy": "Abgerechnete Energie",
+      "amount": "Rechnungsbetrag",
+      "costApplied": "Rechnungsbetrag wurde als Ladekosten übernommen.",
+      "costPreserved": "Vorhandene Ladekosten blieben unverändert.",
+      "openPdf": "PDF öffnen",
+      "downloadPdf": "PDF herunterladen"
     }
   },
   "annotationForm": {
@@ -204,6 +216,21 @@
     "locationSessions": "Ladungen",
     "note": "10–80 % und 20–60 % werden aus den aufgezeichneten TeslaMate-Ladekurven interpoliert. Auffälligkeiten sind Vergleichswerte und keine Diagnose."
   },
+  "invoiceOverview": {
+  "open": "Rechnungen",
+      "import": "RE-Import",
+  "title": "Rechnungen",
+  "subtitle": "Importierte Tesla- und EnBW-PDF-Rechnungen für den ausgewählten Monat.",
+  "month": "Monat",
+  "empty": "Für diesen Monat wurden keine PDF-Rechnungen gefunden.",
+  "invoiceDate": "Rechnungsdatum",
+  "eventDate": "Ladedatum",
+  "location": "Ladeort",
+  "energy": "Abgerechnete Energie",
+  "amount": "Rechnungsbetrag",
+  "openPdf": "PDF öffnen",
+  "back": "Zur Ladeübersicht"
+},
   "teslaOverview": {
     "open": "Tesla-Rechnungen",
     "title": "Tesla-Rechnungen",
@@ -261,5 +288,26 @@
     "filteredCount": "{visible} von {total} Ladevorgängen angezeigt. Die Monatsstatistik bleibt unverändert.",
     "empty": "Keine passenden Ladevorgänge.",
     "emptyHint": "Wähle einen anderen Rechnungsfilter oder Monat."
+  },
+  "enbwImport": {
+    "title": "EnBW-Laderechnungen (PDF)",
+    "description": "Rechnung prüfen und passende Ladevorgänge zuordnen.",
+    "selectFile": "PDF-Rechnung auswählen",
+    "limit": "Eine PDF-Datei, maximal 5 MB.",
+    "check": "Rechnung prüfen",
+    "processing": "Wird verarbeitet …",
+    "invoiceNumber": "Rechnungsnummer",
+    "invoiceDate": "Rechnungsdatum",
+    "billingMonth": "Abrechnungsmonat",
+    "gross": "Bruttobetrag",
+    "duplicate": "Diese Rechnung wurde bereits importiert.",
+    "noChargingItems": "Keine Ladepositionen in dieser Rechnung.",
+    "matched": "Zuordnung",
+    "ambiguous": "Mehrere passende Ladevorgänge; keine automatische Zuordnung.",
+    "unmatched": "Kein eindeutiger Ladevorgang gefunden.",
+    "manualCostPreserved": "Vorhandene manuelle Ladekosten bleiben unverändert.",
+    "saved": "EnBW-Rechnung wurde gespeichert.",
+    "save": "Rechnung speichern",
+    "requestFailed": "Die Rechnung konnte nicht verarbeitet werden."
   }
 }

@@ -8,6 +8,8 @@ import {
   places,
   teslaChargingRecords,
   teslaPdfInvoices,
+  providerPdfInvoices,
+  providerPdfInvoiceItems,
 } from "@drivechronik/db";
 import {
   formatDuration,
@@ -118,6 +120,43 @@ async function getTeslaPdfInvoice(chargeSessionId: number) {
   return rows[0] ?? null;
 }
 
+async function getProviderPdfInvoice(
+  chargeSessionId: number,
+) {
+  const rows = await db
+    .select({
+      id: providerPdfInvoices.id,
+      invoiceNumber: providerPdfInvoices.invoiceNumber,
+      invoiceDate: providerPdfInvoices.invoiceDate,
+      billingMonth: providerPdfInvoices.billingMonth,
+      totalGross: providerPdfInvoices.totalGross,
+      currency: providerPdfInvoices.currency,
+      city: providerPdfInvoiceItems.city,
+      stationAddress:
+        providerPdfInvoiceItems.stationAddress,
+      energyKwh: providerPdfInvoiceItems.energyKwh,
+      matchKind: providerPdfInvoiceItems.matchKind,
+      costApplied: providerPdfInvoiceItems.costApplied,
+    })
+    .from(providerPdfInvoiceItems)
+    .innerJoin(
+      providerPdfInvoices,
+      eq(
+        providerPdfInvoices.id,
+        providerPdfInvoiceItems.invoiceId,
+      ),
+    )
+    .where(
+      eq(
+        providerPdfInvoiceItems.chargeSessionId,
+        chargeSessionId,
+      ),
+    )
+    .limit(1);
+
+  return rows[0] ?? null;
+}
+
 function formatTeslaAmount(
   value: string | null,
   currency: string | null,
@@ -189,6 +228,43 @@ function roundCoord(coord: number): string {
   return coord.toFixed(6);
 }
 
+function InvoiceProviderMark({
+  provider,
+}: {
+  provider: "tesla" | "enbw";
+}) {
+  return (
+    <div
+      role="img"
+      aria-label={provider === "tesla" ? "Tesla" : "EnBW"}
+      className="mb-4 inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+    >
+      {provider === "tesla" ? (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 48 36"
+          className="h-5 w-7"
+          fill="#e82127"
+        >
+          <path d="M4 4.5C9.2 1.6 16.3 0 24 0s14.8 1.6 20 4.5l-3 5.2c-4.2-2-9.9-3.1-17-3.1S11.2 7.7 7 9.7L4 4.5Z" />
+          <path d="M16.2 11.6h15.6l-1.4 4.3h-4.1l-1 16.1c-.1 2.2-2.1 3.8-3.8 3.8s-3.7-1.6-3.8-3.8l-1-16.1h-4.1l-1.4-4.3Z" />
+        </svg>
+      ) : (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 34 24"
+          className="h-5 w-7"
+        >
+          <path d="M1 3h6l6 9-6 9H1l6-9-6-9Z" fill="#00a5df" />
+          <path d="M11 3h6l6 9-6 9h-6l6-9-6-9Z" fill="#0072a8" />
+          <path d="M21 3h6l6 9-6 9h-6l6-9-6-9Z" fill="#003b70" />
+        </svg>
+      )}
+      <span>{provider === "tesla" ? "Tesla" : "enbw"}</span>
+    </div>
+  );
+}
+
 export default async function ChargeDetailPage({
   params,
 }: {
@@ -218,6 +294,7 @@ export default async function ChargeDetailPage({
     costMeta,
     teslaChargingRecord,
     teslaPdfInvoice,
+    providerPdfInvoice,
     vehicles,
     activeVehicleId,
   ] = await Promise.all([
@@ -227,6 +304,7 @@ export default async function ChargeDetailPage({
     getChargeCostMeta(chargeId),
     getTeslaChargingRecord(chargeId),
     getTeslaPdfInvoice(chargeId),
+    getProviderPdfInvoice(chargeId),
     getVehicles(),
     getActiveVehicleId(),
   ]);
@@ -393,6 +471,7 @@ export default async function ChargeDetailPage({
           isTeslaSupercharger(charge))
       ) && (
         <Card title={t("detail.pdf.title")}>
+          <InvoiceProviderMark provider="tesla" />
           {teslaPdfInvoice ? (
             <TeslaInvoiceDocument
               invoice={teslaPdfInvoice}
@@ -403,6 +482,86 @@ export default async function ChargeDetailPage({
               chargeSessionId={charge.id}
             />
           )}
+        </Card>
+      )}
+
+      {providerPdfInvoice && (
+        <Card title={t("detail.enbw.title")}>
+          <InvoiceProviderMark provider="enbw" />
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+            <div className="flex justify-between gap-4 text-sm">
+              <dt className="text-neutral-500 dark:text-neutral-400">
+                {t("detail.enbw.invoiceNumber")}
+              </dt>
+              <dd className="text-right font-medium">
+                {providerPdfInvoice.invoiceNumber}
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-4 text-sm">
+              <dt className="text-neutral-500 dark:text-neutral-400">
+                {t("detail.enbw.invoiceDate")}
+              </dt>
+              <dd className="text-right font-medium">
+                {providerPdfInvoice.invoiceDate}
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-4 text-sm">
+              <dt className="text-neutral-500 dark:text-neutral-400">
+                {t("detail.enbw.location")}
+              </dt>
+              <dd className="text-right font-medium">
+                {providerPdfInvoice.stationAddress},{" "}
+                {providerPdfInvoice.city}
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-4 text-sm">
+              <dt className="text-neutral-500 dark:text-neutral-400">
+                {t("detail.enbw.energy")}
+              </dt>
+              <dd className="text-right font-medium tabular-nums">
+                {formatKwh(Number(providerPdfInvoice.energyKwh))}
+              </dd>
+            </div>
+
+            <div className="flex justify-between gap-4 text-sm">
+              <dt className="text-neutral-500 dark:text-neutral-400">
+                {t("detail.enbw.amount")}
+              </dt>
+              <dd className="text-right font-medium tabular-nums">
+                {formatTeslaAmount(
+                  providerPdfInvoice.totalGross,
+                  providerPdfInvoice.currency,
+                  locale,
+                )}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">
+            {providerPdfInvoice.costApplied
+              ? t("detail.enbw.costApplied")
+              : t("detail.enbw.costPreserved")}
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a
+              className="inline-flex items-center rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              href={`/api/provider-invoices/${providerPdfInvoice.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("detail.enbw.openPdf")}
+            </a>
+            <a
+              className="inline-flex items-center rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              href={`/api/provider-invoices/${providerPdfInvoice.id}?download=1`}
+            >
+              {t("detail.enbw.downloadPdf")}
+            </a>
+          </div>
         </Card>
       )}
 

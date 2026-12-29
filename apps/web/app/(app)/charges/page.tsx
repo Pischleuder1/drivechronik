@@ -231,19 +231,19 @@ export default async function ChargesPage({
 
           <div className="mt-3 flex items-center justify-center gap-2 border-t border-neutral-100 pt-3">
             <Link
-              href="/charges/analysis"
+              href="/import"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 text-[11px] font-medium text-sky-700"
             >
               <Zap aria-hidden className="h-3.5 w-3.5" />
-              {t("analysis.title")}
+              {t("invoiceOverview.import")}
             </Link>
 
             <Link
-              href="/charges/tesla"
+              href={`/charges/invoices?month=${month}`}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-neutral-100 px-2.5 text-[11px] font-medium text-neutral-700"
             >
               <ReceiptText aria-hidden className="h-3.5 w-3.5" />
-              {t("teslaOverview.open")}
+              {t("invoiceOverview.open")}
             </Link>
           </div>
         </section>
@@ -311,19 +311,19 @@ export default async function ChargesPage({
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href="/charges/analysis"
+              href="/import"
               className="inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-sm font-medium text-sky-800 transition hover:border-sky-300 hover:bg-sky-100 hover:shadow-sm dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-950"
             >
               <Zap className="h-4 w-4" />
-              {t("analysis.title")}
+              {t("invoiceOverview.import")}
             </Link>
 
             <Link
-              href="/charges/tesla"
+              href={`/charges/invoices?month=${month}`}
               className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-sm font-medium transition hover:border-neutral-300 hover:bg-neutral-50 hover:shadow-sm dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800"
             >
               <ReceiptText className="h-4 w-4" />
-              {t("teslaOverview.open")}
+              {t("invoiceOverview.open")}
             </Link>
           </div>
         </div>
@@ -653,6 +653,6 @@ export default async function ChargesPage({
         </div>
       </details>
 
-    </div>
+</div>
   );
 }

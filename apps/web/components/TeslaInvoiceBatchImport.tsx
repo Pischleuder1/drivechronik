@@ -1,8 +1,9 @@
 "use client";
 
+import { ProviderBrandMark } from "./ProviderBrandMark";
+
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ReceiptText } from "lucide-react";
 import { Panel } from "./ui/Panel";
 import { TeslaInvoiceUpload } from "./TeslaInvoiceUpload";
 
@@ -128,7 +129,7 @@ export function TeslaInvoiceBatchImport() {
       title={
         <span className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            <ReceiptText aria-hidden size={20} />
+            <ProviderBrandMark provider="tesla" />
           </span>
           {t("batchTitle")}
         </span>

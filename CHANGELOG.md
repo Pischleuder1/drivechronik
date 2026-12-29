@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.12] - 2026-12-29
+
+### Added
+
+- Import EnBW mobility+ PDF invoices from Settings → Data Import.
+- Match EnBW invoice items to charging sessions, with manual assignment for ambiguous cases.
+- Monthly overview of Tesla and EnBW PDF invoices from the charging page.
+- Include EnBW invoice metadata and original PDFs in full ZIP exports.
+
+### Changed
+
+- Add provider marks to Tesla and EnBW invoice import and detail views.
+- Replace the charging page analysis shortcut with a direct invoice import link.
+- Extend transactional import rollback to EnBW invoice costs and records.
+
+### Migration
+
+- Add provider PDF invoice and invoice item tables.
+- Database migration is required before deploying the new web and worker containers.
+- Existing charging sessions and TeslaMate data are preserved.
+
+### Validation
+
+- EnBW parser checked against four local original PDFs; originals remain outside the repository.
+- Isolated test database migration and invoice import validated.
+- PDF export checksums, rollback protections, TypeScript, build and lint validated.
+
+
 ## [0.9.11] - 2026-12-27
 
 ### Added

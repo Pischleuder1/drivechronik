@@ -101,123 +101,18 @@ Weitere Möglichkeiten:
 
 Tessie & Co. sind gut, aber: Abo-Kosten, Feature-Überschneidung mit der Tesla-App und Bewegungsdaten bei einem Drittanbieter. TeslaMate loggt hervorragend, hat aber keinen Workflow zum **Wiederfinden und Nachweisen** einzelner Fahrten. DriveChronik ist die Produkt-Schicht darüber.
 
-### Desktop dashboard and vehicle appearance
+### Desktop-Dashboard und Fahrzeugdarstellung
 
-DriveChronik v0.9.3 introduces a redesigned desktop interface while
-preserving the existing mobile layouts and workflows.
+DriveChronik v0.9.3 führt eine neu gestaltete Desktop-Oberfläche ein. Die bisherigen mobilen Ansichten und Abläufe bleiben erhalten.
 
-- Tesla-inspired desktop dashboard with dedicated navigation, vehicle status,
-  trip statistics and tire-pressure information.
-- VIN-aware artwork for Tesla Model 3 Classic, Model 3 Highland,
-  Model Y Classic and Model Y Juniper.
-- Separate Model Y Juniper Standard and Premium vehicle illustrations.
-- Seven selectable exterior colors: white, black, grey, Stealth Grey,
-  blue, red and silver.
-- Vehicle appearance settings for selecting the exterior color and,
-  where necessary, the Juniper variant.
-- Neutral vehicle illustration when the vehicle generation or variant
-  cannot be identified reliably.
+- Tesla-inspiriertes Desktop-Dashboard mit eigener Navigation, Fahrzeugstatus, Fahrtenstatistiken und Informationen zum Reifendruck.
+- VIN-abhängige Darstellungen für Tesla Model 3 Classic, Model 3 Highland, Model Y Classic und Model Y Juniper.
+- Separate Abbildungen für Model Y Juniper Standard und Premium.
+- Sieben auswählbare Außenfarben: Weiß, Schwarz, Grau, Stealth Grey, Blau, Rot und Silber.
+- Einstellungen zur Fahrzeugdarstellung für die Außenfarbe und, falls erforderlich, die Juniper-Variante.
+- Neutrale Fahrzeugdarstellung, wenn Fahrzeuggeneration oder Variante nicht zuverlässig erkannt werden können.
 
-The appearance settings are stored per vehicle. They change the
-DriveChronik illustration, not the configuration of the actual Tesla.
-
-## Features
-
-**Fahrtenarchiv (der Kern)**
-- **Tagesansicht** — Datum wählen → jede Fahrt als atomarer Eintrag: `08:14–08:47 · Zuhause → Kunde Müller · 27,3 km · Geschäftlich`; Parken und Laden interleaved als Timeline
-- **Kurzfahrtenfilter** — einstellbare Mindestfahrstrecke von 50, 100, 200 oder 500 Metern zum Ausblenden kurzer Rangier- und Umparkfahrten in der Tagesansicht und den letzten Fahrten des Desktop-Dashboards. Ausgeblendete Fahrten können jederzeit wieder angezeigt werden. Originaldaten, Klassifizierungen, Kilometer, Statistiken und Exporte bleiben vollständig erhalten. Standardmäßig ist der Filter ausgeschaltet.
-- **Klassifizieren & Annotieren** — privat / geschäftlich / Arbeitsweg per Segmented Control, Zweck, Kunde, Projekt, Notizen und Tags; Änderungen bleiben mit ihrer Herkunft bzw. Regel-Provenienz nachvollziehbar
-- **Auto-Klassifizierungs-Regeln** — Regeln mit Start-/Zielort, Wochentagen und optionalem Abfahrts-Zeitfenster klassifizieren neue unklassifizierte Fahrten automatisch. Vor dem Speichern zeigt eine Vorschau, wie viele Fahrten zur Regel passen und auf wie viele offene Fahrten sie tatsächlich angewendet würde. Eine neue Regel kann außerdem direkt aus einer vorhandenen Fahrt vorbereitet werden. Manuell getroffene Klassifizierungen werden nicht überschrieben.
-
-- **Regelvorschläge für wiederkehrende Fahrten** — DriveChronik erkennt wiederkehrende unklassifizierte Start-/Ziel-Kombinationen der letzten 14 Tage und schlägt daraus Regeln vor. Wochentage und typische Abfahrtszeiten werden aus den beobachteten Fahrten abgeleitet; die zeitliche Regelmäßigkeit wird als hohe, mittlere oder niedrige Sicherheit bewertet. Vorschläge werden nie automatisch als Regel angelegt oder auf Fahrten angewendet.
-- **Bulk-Bearbeitung** — viele Fahrten auf einmal auswählen und klassifizieren/taggen, in Tagesansicht und Suche
-- **Orte** — Geofences mit Karten-Picker und Adresssuche (OSM/Nominatim); Ortstypen für Zuhause, Arbeit, Kunde, Werk/Niederlassung, Lieferant, Hotel, Lader, Parkplatz und Sonstiges; manuelle Korrekturen mit Lock, die jeden Re-Sync überleben
-- **Kalender, Suche, Reports** — Monatsgrid mit Fahrt-Intensität; Volltextsuche über Orte/Kunden/Projekte/Tags mit Filtern; Monats- und Jahresreports mit CSV-/PDF-Export (Fahrtenbuch-Stil). PDF-Auswertungen weisen Fahrer, Fahrzeug, Tesla-Modell und Kennzeichen einheitlich aus; Monatsberichte enthalten zusätzlich die VIN. Jahresreports können wahlweise nur Dienstfahrten oder alle Fahrten berücksichtigen.
-- **Monatsabschluss & Revisionshistorie** — vergangene Monate können nach Vollständigkeitsprüfung abgeschlossen werden. Jeder Abschluss erhält eine Revision mit unveränderlichem Snapshot, Fahrer-/Fahrzeugidentität sowie Content-, Seal- und Audit-Hash. Neue Snapshots sichern zusätzlich das Fahrzeugmodell; ältere Revisionen ohne dieses Feld bleiben unverändert und kompatibel. Neue Revisionen werden mit Ed25519 digital signiert; Signaturstatus und Schlüssel-ID werden im Abschlussbericht ausgewiesen. Ein portabler Proof-JSON-Export kann unabhängig mit dem mitgelieferten Offline-Verifier geprüft werden. Spätere Änderungen bleiben erlaubt und führen beim erneuten Abschluss zu einer neuen Revision.
-
-**Fahrt- & Lade-Analytics**
-- **Fahrt-Detail** — mobile Map-First-Ansicht mit geschwindigkeitsabhängig eingefärbter GPS-Route, kompakter 3+2-KPI-Übersicht, Status-Chips und synchronisiertem Karten-/Verlaufs-Cursor; zusätzlich kombinierter Verlaufs-Chart (Höhe/SoC/Tempo), Temperaturen, Max-Speed/-Leistung/Rekuperation, historisches Wetter zur Fahrtzeit und GPX-Export
-  - Bei echten Fahrten basiert die dargestellte Route auf den von TeslaMate aufgezeichneten GPS-/Positionsdaten. OSRM rekonstruiert keine aufgezeichneten Fahrten.
-  - Für aufgezeichnete Autobahnfahrten kann DriveChronik zusätzlich die **aktuelle** Verkehrslage entlang des gespeicherten GPS-Tracks mit Baustellen, Warnungen und Sperrungen anzeigen. Diese Live-Daten werden ausdrücklich nicht als historische Verkehrslage zum damaligen Fahrtzeitpunkt dargestellt.
-- **Ladeübersicht & DC-Analyse** — einzelne Ladekurve (kW über SoC bzw. Zeit), AC/DC, Kosten und Standort-Karte; zusätzlicher Vergleich der letzten 5 oder 10 abgeschlossenen DC-Ladevorgänge mit gemeinsamer Leistung-über-SoC-Darstellung und Median-Kurve. Der DC-Vergleich ist bewusst unabhängig vom ausgewählten Monatsfilter.
-- **Automatische Ladekosten** — Strompreis pro Ort hinterlegen (z. B. Zuhause 0,32 €/kWh) → Sessions ohne bekannten Preis werden automatisch berechnet, manuelle und gesyncte Kosten bleiben unangetastet
-- **Journeys** — Urlaube/Reisen als Klammer über Fahrten + Ladestopps mit Kennzahlen-Dashboard, Karte aller Etappen und Export als CSV, PDF und GPX. Jede Reise gehört fest zu einem Fahrzeug; Fahrten, Ladungen und Parkphasen anderer Fahrzeuge werden nicht zugeordnet.
-- **Insights** — persönliche Verbrauchskurve: Verbrauch vs. Außentemperatur und Tempo, Saisonmuster und Kurzstrecken-Anteil; zusätzlich eine Jahresübersicht („Wrapped“) mit Gesamtkilometern, Fahrten, Fahrzeit, Klassifizierungsquote, längster Fahrt, stärkstem Monat/Tag und Top-Ziel
-- **Strecken-Heatmap** — GPS-basierte Auswertung häufig gefahrener Streckenabschnitte mit Zeiträumen für 30 Tage, aktuelles Jahr und Gesamt sowie Filtern für geschäftlich, privat und sonstige Fahrten. Hin- und Rückrichtung werden für die Nutzungshäufigkeit zusammengefasst; eine Farbcodierung zeigt selten bis häufig befahrene Abschnitte und eine kompakte Rangliste die meistgefahrenen Start-/Ziel-Kombinationen.
-- **Ziel- & Kundenanalyse** — Top-Ziele mit Besuchen, Kilometern, letzter Anfahrt und Aufteilung nach geschäftlich / privat / Arbeitsweg; Filter für alle Ziele, geschäftliche Ziele und Kunden sowie eine Ziel-Heatmap. Kundenkennzahlen zeigen Gesamtbesuche, unterschiedliche Kunden, meistbesuchten Kunden und geschäftliche Kundenkilometer
-- **Jahresanalyse & Abrechnung** — Monatsverlauf nach geschäftlich / privat / Arbeitsweg / unklassifiziert, geschäftliche Jahreskilometer, konfigurierbare Kilometererstattung sowie direkter Jahresbericht mit CSV-/PDF-Export. Der Jahresbericht kann zwischen „Dienstfahrten“ und „Alle Fahrten“ umgeschaltet werden; die Kilometererstattung wird auch in der Gesamtansicht ausschließlich aus geschäftlichen Kilometern berechnet. PDF-Berichte enthalten Fahrername, Fahrzeugname, normalisierte Modellbezeichnung (`Tesla 3` / `Tesla Y`) und Kennzeichen.
-- **Standzeit-Analytics** — Vampir-Verlust pro Parkvorgang, Standzeiten pro Ort
-- **Routenplaner (experimentell)** — Reichweiten-Check mit echter Route (OSRM), Höhenprofil und deinem persönlichen Verbrauchsprofil aus der eigenen Historie; automatische Ladeplanung mit Tesla-Superchargern und öffentlichen HPC-Ladern entlang der Route, mehreren Ladestopps, Ankunfts-SoC, Ladeziel und geschätzter Ladezeit; alternative Routen und fährenbewusste Streckenführung einschließlich Sassnitz–Rønne; aktuelle Autobahn-Verkehrsmeldungen mit Baustellen, Warnungen und Sperrungen entlang der gewählten Route; alle Annahmen offengelegt
-- **Adaptive Verbrauchs- und Reichweitenprognose** — der Routenplaner nutzt bevorzugt vergleichbare historische Fahrten des ausgewählten Fahrzeugs nach Streckenlänge, Durchschnittsgeschwindigkeit und Außentemperatur. Der Verbrauch wird nach gefahrenen Kilometern gewichtet; bei ausreichender Datenbasis werden Ausreißer robust behandelt. Geschwindigkeitseinflüsse werden nicht doppelt berechnet. Das Höhenprofil wird gegenüber den historischen Vergleichsfahrten korrigiert, sofern ausreichende Höhendaten vorliegen. Bei fehlenden Vergleichsfahrten greift ein verbessertes gewichtetes Verbrauchsmodell mit physikalischer Tempo-Anpassung. Bei unzureichender Historie bleibt das bisherige Ersatzmodell verfügbar. Vergleichsfahrten, Verbrauchsspanne und Datenqualität werden transparent angezeigt. Die Prognose ist experimentell und ersetzt keine Sicherheitsreserve. Geschätzte Energiewerte werden kenntlich gemacht.
-- **Intelligente Ladestrategien** — Auswahl zwischen schnellster Reise, möglichst wenigen Ladestopps und individuellem Ladelimit von 50 bis 100 %. Die Ladezeit wird anhand der persönlichen DC-Ladehistorie des ausgewählten Fahrzeugs geschätzt. Bei fehlenden Messwerten wird eine Ersatzladekurve verwendet. Die Ladeleistung der Station und fünf Minuten Zeitaufwand je Ladestopp werden berücksichtigt. Starre Ladegrenzen von 80 oder 90 % werden durch strategiebasierte Ladeziele ersetzt.
-- **Routenübergabe & Dash-Integration** — komplette geplante Routen können direkt an `drivechronik-dash` übergeben werden, einschließlich manueller Zwischenziele, empfohlener Ladestopps, Ladeziel-SoC und Endziel. Auf Android öffnet „Im Dash öffnen“ die Route direkt im Dash; auf Desktop oder Laptop kann derselbe Reiseplan per DriveChronik→Dash-QR-Code auf das Smartphone übertragen werden. Die bestehende Google-Maps-Mehrzielroute, QR-Übergabe und Tesla-Zielübergabe bleiben erhalten. Längere Google-Maps-Routen werden automatisch in Teilrouten aufgeteilt.
-
-**Cockpit & Fahrzeug**
-
-- **Dashboard-Reichweitenkarte** — Umschaltbare Kartenansicht für die letzten Fahrten oder den aktuell erreichbaren Bereich. Die Reichweitenfläche wird straßenbasiert über OSRM angenähert, nutzt die aktuelle Tesla-Restreichweite mit 10 % SoC-Reserve und wird erst beim Öffnen der Reichweitenansicht berechnet.
-- **Mehrere Fahrzeuge** — ein zentraler Fahrzeugumschalter merkt sich das aktive Fahrzeug und verwendet es durchgängig für Dashboard, Kalender, Tagesansicht, Laden, Suche, Routenplaner, Fahrzeugansicht, Insights sowie Monats- und Jahresberichte. Fahrzeuggebundene Exporte enthalten die jeweils passende Fahrzeugidentität.
-- **Start-Dashboard** — kompakte Fahrzeugübersicht mit SoC, Reichweite, Standort, Status, Gesamtkilometern und Reifendruck; Wetter und Live-Uhrzeit im Willkommensbereich; Kennzahlen für heute, diese Woche, letzte Ladung und unklassifizierte Fahrten; die fünf letzten Fahrten als Liste und farbcodierte Routenkarte mit Start-/Zielmarkierungen sowie Wochencharts für Fahrleistung und Energieverbrauch
-- **Fahrzeug-Analytics** — Fahrzeugdaten mit Modell, Kennzeichen und VIN; zusätzlich eine filterbare Nutzungsübersicht für Tag, Monat, Jahr oder Gesamtzeitraum mit Fahrten, Kilometern, Fahrzeit, Energieverbrauch, Durchschnittsverbrauch sowie Ladeanzahl, DC-Ladungen, geladener Energie, Ladezeit und Ladekosten. Ergänzt um geschätzten Batteriezustand und Degradation, prognostizierte 100-%-Reichweite, Kilometerstand, Ladeeffizienz, Vampir-Verlust und Software-/Update-Historie. Zusätzlich zeigt die Fahrzeugansicht eine 30-Tage-Schlaf- und Status-Timeline aus TeslaMate-Zuständen, Fahrten und Ladevorgängen mit getrenntem bestätigtem Schlafanteil, kombiniertem Schlaf- und Offline-Anteil, separater Offline-Zeit, bestätigter Schlafzeit, Online-Zeit und Datenabdeckung sowie Schlaf-, Online-, Offline-, Fahr- und Ladephasen. Prozentwerte werden mit zwei Nachkommastellen angezeigt. Der aktuelle Tag wird nur bis zum tatsächlichen Zeitpunkt ausgewertet. Da Tesla schlafende Fahrzeuge teilweise als offline meldet, werden Offline-Zeiten nicht automatisch als bestätigte Schlafzeit gewertet. Zusätzlich steht eine 30-/90-Tage-Reifendruckhistorie mit Einzelverläufen je Reifen, Vergleichsmedian, Gesamtübersicht und relativer Trendanalyse zur Erkennung möglicher schleichender Druckverluste zur Verfügung.
-- **Verbrauchs-Anomalien** — die Analyse erkennt ungewöhnlich hohe Verbrauchsfahrten anhand der eigenen Fahrhistorie. Verglichen werden ähnliche Fahrten nach Streckenklasse, Außentemperatur und Durchschnittstempo; als robuste Referenz dient der Median der Vergleichsfahrten.
-- **Reale Fahrzeugdaten** — Auswertungen basieren auf TeslaMate-Historie und vorhandenen Fahrzeugwerten; Schätzwerte und Fallbacks werden entsprechend gekennzeichnet
-- **Verbindungs-Diagnose** — Sync-Gesundheit pro Datenquelle auf einen Blick, optionaler TeslaMate-Direkttest
-
-**Oberfläche**
-- **Deutsch & Englisch** — umschaltbar im UI (Standard Deutsch)
-- **Dark Mode** — Hell/Dunkel/System-Switcher, ohne Flackern
-- **Mobile-first** — als PWA installierbar, mit Map-First-Dashboard, fahrzeugbezogenen dunklen Seitenköpfen, kompakten KPI- und Inhaltskarten sowie mobil optimierten Ansichten für Tagesverlauf, Laden, Fahrzeug, Kalender, Reisen, Orte, Routenplanung, Insights und Berichte; dazu 16px-Formularfelder (kein iOS-Zoom), Safe-Area-aware Bottom-Navigation mit kompaktem Fünf-Punkte-Schnellzugriff und vollständigem mobilen Menü für alle Hauptbereiche
-
-**Daten**
-- **Datenhoheit** — eigene PostgreSQL-DB, quellen-agnostisches Schema (`source`/`source_id`), Annotationen überleben strukturell jeden Re-Sync
-- **TeslaFi-Import** — CSV-Import mit Dry Run, expliziter Zeitzone und metrischer/imperialer Einheitenauswahl; erkennt Fahrten und Ladevorgänge, schützt vorhandene Zeiträume vor Überschneidungen und unterstützt einen sicheren Rollback
-- **Tessie-Import** — rekonstruiert Fahrten und Ladevorgänge aus einem Tessie-Rohdaten-Export; vorhandene TeslaMate-Zeiträume werden geschützt
-- **Tesla-Ladehistorie** — CSV-Import mit Vorschau, automatischer Zuordnung zu vorhandenen Ladevorgängen und dublettensicheren Aktualisierungen
-- **Tesla- und EnBW-PDF-Rechnungen** — Tesla-Rechnungen direkt beim Ladevorgang oder als Sammelimport unter Einstellungen → Datenimport; EnBW-Rechnungen unter Einstellungen → Datenimport. Automatische Zuordnung, manuelle Auswahl und bestätigungspflichtige Teilabrechnungen. Original-PDFs können angezeigt, heruntergeladen und exportiert werden.
-- **Rechnungsübersicht beim Laden** — Tesla- und EnBW-PDF-Rechnungen nach dem Ladedatum des ausgewählten Monats anzeigen. Bestehende Tesla-CSV-Rechnungsdaten bleiben erhalten.
-- **TRONITY-Ladeimport** — XLSX-Import mit Fahrzeugauswahl und Vorschau; vorhandene TeslaMate-/Tessie-Ladungen werden erkannt und sicher ergänzt, während manuelle Kosten, Notizen und gelockte Orte geschützt bleiben
-- **Import-Historie & sicherer Rollback** — protokollierte TeslaFi-, TRONITY-, Tesla-Ladehistorien- sowie Tesla- und EnBW-PDF-Rechnungsimporte können geprüft und gezielt rückgängig gemacht werden. Spätere manuelle Änderungen bleiben geschützt.
-- **Vollständiger Datenexport** — portables ZIP-Archiv aller fachlichen DriveChronik-Daten als JSON und CSV. Format 2 enthält Tesla- und EnBW-PDF-Originalrechnungen samt Metadaten und SHA-256-Prüfsummen. Passwort-Hashes, Sessions, Secrets, technische Synchronisationszustände und temporäre Import-Jobs werden nicht exportiert.
-- **Energie ehrlich** — echte Zählerwerte wo verfügbar, sonst gekennzeichnete Schätzung; Effizienz-Fallback in den Settings, bis TeslaMate den Fahrzeugwert gelernt hat
-
-## Hinweis zu Fahrtenbuch und Abrechnung
-
-DriveChronik unterstützt die Dokumentation, Klassifizierung und den Export von Fahrten. Das Projekt erhebt jedoch keinen Anspruch auf eine behördliche, steuerliche oder rechtliche Zertifizierung als elektronisches Fahrtenbuch.
-
-Ob ein erzeugter Nachweis für steuerliche Zwecke, gegenüber einem Arbeitgeber oder einer anderen Stelle ausreicht, hängt vom jeweiligen Anwendungsfall und den geltenden Anforderungen ab.
-
-## Demo ohne Auto
-
-Kein Tesla, kein TeslaMate? Der Demo-Stack startet eine komplett gefüllte App mit zwei synthetischen Fahrzeugen (Model Y und Model 3) sowie rund zwölf Monaten Fahr-, Lade- und Ortsdaten. Die Fahrzeuge besitzen bewusst unterschiedliche Zeit- und Ladeprofile, damit der Multi-Vehicle-Betrieb direkt getestet werden kann:
-
-```bash
-docker compose -f docker-compose.demo.yml up -d --build
-# → http://localhost:3000, Login: demo1234
-```
-
-Details: [docs/demo.md](docs/demo.md)
-
-## Stack
-
-pnpm-Monorepo: Next.js 15 (`apps/web`) · Sync-Worker (`apps/worker`) · Drizzle-Schema (`packages/db`) · pure Domain-Logik (`packages/core`) · PostgreSQL 17 · Docker Compose · eingebetteter SuperchargeCompass-Dienst für Supercharger-Daten.
-
-## Entwicklung
-
-Ohne echtes Auto — eine Fixture-TeslaMate-DB mit zwei Fahrzeugen und rund zwölf Monaten synthetischer Fahrdaten liegt bei:
-
-```bash
-pnpm install
-pnpm dev:db                                # drivechronik-db :5432 + fixture teslamate-db :5433
-pnpm db:seed:teslamate                     # zwei Demo-Fahrzeuge mit Fahrten, Laden und Geofences (Deutschland)
-DATABASE_URL=postgres://drivechronik:drivechronik@localhost:5432/drivechronik pnpm db:migrate
-pnpm --filter @drivechronik/worker dev        # Sync-Loop (braucht DATABASE_URL + TESLAMATE_DATABASE_URL, siehe .env.example)
-pnpm --filter @drivechronik/web dev           # http://localhost:3000
-```
-
-Tests: `pnpm test` · Typecheck: `pnpm lint`
-
-## Deployment
-
-Docker Compose auf Home Server/NAS/Raspberry Pi im LAN oder VPN (z. B. Tailscale), angebunden an die bestehende TeslaMate-Postgres über eine read-only-Rolle.
+Die Einstellungen zur Fahrzeugdarstellung werden für jedes Fahrzeug separat gespeichert. Sie ändern die Abbildung in DriveChronik, nicht die Konfiguration des tatsächlichen Tesla.
 
 ### Schnellstart
 

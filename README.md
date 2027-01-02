@@ -51,7 +51,7 @@ SD-Karte geschrieben werden. Neuere Appliance-Versionen enthalten dafür den
 Befehl:
 
 ```bash
-sudo drivechronik-update v0.9.2
+sudo drivechronik-update v0.9.12
 ```
 
 Der Updater:
@@ -70,14 +70,14 @@ nicht. Dort muss er einmalig installiert werden:
 
 ```bash
 curl -fsSL \
-  https://raw.githubusercontent.com/Pischleuder1/drivechronik/main/appliance/image/assets/drivechronik-update \
+  https://raw.githubusercontent.com/Pischleuder1/drivechronik/v0.9.12/appliance/image/assets/drivechronik-update \
   -o /tmp/drivechronik-update
 
 sudo install -m 0755 \
   /tmp/drivechronik-update \
   /usr/local/sbin/drivechronik-update
 
-sudo drivechronik-update v0.9.2
+sudo drivechronik-update v0.9.12
 ```
 
 Danach steht `drivechronik-update` auch für spätere DriveChronik-Updates
